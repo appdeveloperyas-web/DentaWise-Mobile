@@ -51,3 +51,19 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: DentaWise_Mobile/build/web
+  deploy-preview:
+    if: github.ref == 'refs/heads/mobile-build-validation'
+    needs: build-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the tested static preview
+        id: deployment
+        uses: actions/deploy-pages@v4
