@@ -11,9 +11,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate-ios:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -27,6 +30,12 @@ jobs:
           cache: true
       - name: Verify Apple SDK
         run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          if [ "${sdk%%.*}" -lt 26 ]; then
+            xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' -print | head -n 1)
+            test -n "$xcode"
+            sudo xcode-select -s "$xcode/Contents/Developer"
+          fi
           xcodebuild -version
           sdk=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK: $sdk"
