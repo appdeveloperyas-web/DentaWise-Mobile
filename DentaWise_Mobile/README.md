@@ -13,6 +13,15 @@ The repository includes `.github/workflows/mobile-ci.yml`. GitHub Actions runs o
 
 The Android and iOS project source and dependency lock are committed. The separate `platform-scaffolds` artifact contains a copy of the native projects; it is not an APK. An iOS build requires macOS/Xcode and suitable signing for physical devices and distribution.
 
+## iOS cloud build and local simulator
+
+Open **Actions → DentaWise iOS CI**. The cloud job uses macOS / Xcode 26+ iOS SDK, Flutter 3.35.7, strict analysis, tests, simulator install/launch, and an unsigned release compilation. A verified baseline is [run 52388535562](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52388535562).
+
+- `DentaWise-iOS-simulator`: a zipped simulator Runner.app, real startup screenshot, resolved dependency lock.
+- `DentaWise-iOS-unsigned-release`: compiled device Runner.app, **not signed or installable on an iPhone**.
+- On macOS: `flutter pub get --enforce-lockfile`, `flutter analyze`, `flutter test`, `flutter build ios --simulator --debug`, `flutter build ios --release --no-codesign`.
+- No credentials or paid Apple membership are used by CI. See [App Store release gates](../product/05-release.md).
+
 ## Local Android build
 
 Install Flutter 3.35.7 and Android Studio/SDK, Java 17, and accept SDK licenses. Verify with `flutter doctor -v`. From `DentaWise_Mobile`:

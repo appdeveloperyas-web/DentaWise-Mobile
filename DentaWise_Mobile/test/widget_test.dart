@@ -41,6 +41,34 @@ Future<void> fill(WidgetTester tester, String label, String value) async {
 }
 
 void main() {
+  testWidgets('Onboarding meets iOS target-size, label and text contrast guidelines', (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await launch(tester, MemoryStorage(), chooseSample: false);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+    } finally {
+      handle.dispose();
+    }
+  }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets('Onboarding remains actionable at 200 percent text size', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await launch(tester, MemoryStorage(), size: const Size(390, 844), chooseSample: false);
+    expect(find.text('Plan your dental costs'), findsOneWidget);
+    final choice = find.text('Start a blank workspace');
+    await tester.scrollUntilVisible(choice, 200, scrollable: find.byType(Scrollable).first);
+    expect(choice, findsOneWidget);
+    await tester.ensureVisible(choice);
+    expect(tester.takeException(), isNull);
+    final privacy = find.text('Privacy policy');
+    await tester.scrollUntilVisible(privacy, 200, scrollable: find.byType(Scrollable).first);
+    expect(privacy, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
+
   testWidgets('First launch offers a blank workspace that persists', (tester) async {
     final storage = MemoryStorage();
     await launch(tester, storage, chooseSample: false);

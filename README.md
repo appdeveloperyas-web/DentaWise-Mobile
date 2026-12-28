@@ -2,6 +2,13 @@
 
 A research-led Flutter prototype for household dental benefit tracking and transparent out-of-pocket cost estimation. All app records are fictional; do not enter real health or insurance information.
 
+## iOS-first product and testing
+
+- [Product management case study](product/README.md): discovery, PRD, prioritization, validation, release gates and usability testing kit.
+- [Privacy policy](PRIVACY.md) (prototype; no personal or health data).
+- [Successful iOS validation run](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52388535562): Xcode 26.6 / iOS SDK 26.5, 23 passing tests, launched on an iPhone simulator, unsigned iOS build and screenshot. Accessible from a signed-in GitHub account; builds expire according to artifact retention.
+- [Release readiness](product/05-release.md). Signed store distribution and real-device QA are intentionally separate gates.
+
 ## Build and test
 
 - Active Flutter project: [DentaWise_Mobile/](DentaWise_Mobile/)

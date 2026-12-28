@@ -42,7 +42,7 @@ jobs:
           test "${sdk%%.*}" -ge 26
           flutter --version
       - name: Resolve packages
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Static analysis
         run: flutter analyze
       - name: Unit and widget tests
@@ -72,6 +72,9 @@ jobs:
         run: |
           flutter build ios --release --no-codesign
           ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/DentaWise-iOS-unsigned.zip"
+      - name: Validate the compiled iOS bundle and privacy manifests
+        run: |
+          python3 scripts/verify_ios_bundle.py build/ios/iphoneos/Runner.app
       - name: Upload unsigned release
         uses: actions/upload-artifact@v4
         with:

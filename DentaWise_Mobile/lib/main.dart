@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core.dart';
 
 const ink=Color(0xFF17333A), teal=Color(0xFF087E78), dark=Color(0xFF103C40),
-  bg=Color(0xFFF4F8F7), muted=Color(0xFF657E82), pale=Color(0xFFE6F4EF),
+  bg=Color(0xFFF4F8F7), muted=Color(0xFF506B70), pale=Color(0xFFE6F4EF),
   line=Color(0xFFDCE8E5), amber=Color(0xFF805D2C);
 const privacyPolicyUrl='https://github.com/appdeveloperyas-web/DentaWise-Mobile/blob/mobile-build-validation/PRIVACY.md';
 const storageKey='dentawise_mobile_demo_v1';
