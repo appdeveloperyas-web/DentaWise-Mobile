@@ -9,6 +9,10 @@ A research-led Flutter prototype for household dental benefit tracking and trans
 - [Successful iOS validation run](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52394364512): Xcode 26.6 / iOS SDK 26.5, 25 passing tests, launched on an iPhone simulator, unsigned iOS build, screenshot and four verified privacy manifests. Accessible from a signed-in GitHub account; builds expire according to artifact retention.
 - [Release readiness](product/05-release.md). Signed store distribution and real-device QA are intentionally separate gates.
 
+## Interactive web preview
+
+[Browser build instructions](web-preview/README.md). This is the same fictional-data Flutter application, not a mockup. The native iOS release gates remain separate.
+
 ## Build and test
 
 - Active Flutter project: [DentaWise_Mobile/](DentaWise_Mobile/)

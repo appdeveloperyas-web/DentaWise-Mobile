@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="DentaWise fictional-data-only dental benefits planning prototype. Not an insurer or medical service.">
+  <meta name="theme-color" content="#F4F8F7">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-title" content="DentaWise">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>DentaWise — Product preview</title>
+  <style>
+    html,body {margin:0; min-height:100%; background:#F4F8F7; color:#17333A; font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;}
+    #preview-loading {position:fixed; inset:0; display:grid; place-content:center; text-align:center; padding:24px;}
+    #preview-loading img {width:64px; height:64px; margin:0 auto 20px; border-radius:16px;}
+    #preview-loading p {max-width:300px; color:#506B70;}
+  </style>
+</head>
+<body>
+  <div id="preview-loading" role="status">
+    <img src="icon.png" alt="">
+    <strong>DentaWise</strong>
+    <p>Loading the fictional-data product preview…</p>
+    <noscript>JavaScript is required to run this Flutter app.</noscript>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      document.getElementById('preview-loading')?.remove();
+    }, {once:true});
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
