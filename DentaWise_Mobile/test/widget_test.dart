@@ -211,6 +211,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Payment cannot exceed the invoice.'), findsOneWidget);
     expect(storage.workspace.left, 2305);
+    await fill(tester, 'Insurer actually paid (CAD)', '1');
+    expect(find.text('Payment cannot exceed the invoice.'), findsNothing);
+    await fill(tester, 'Insurer actually paid (CAD)', '11');
+    expect(find.text('Payment cannot exceed the invoice.'), findsNothing);
     await fill(tester, 'Insurer actually paid (CAD)', '110');
     expect(find.text('Payment cannot exceed the invoice.'), findsOneWidget);
     await fill(tester, 'Insurer actually paid (CAD)', '80');

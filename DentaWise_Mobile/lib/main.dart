@@ -314,6 +314,7 @@ class DemoForm extends StatefulWidget{
 class _DemoFormState extends State<DemoForm>{
   final formKey=GlobalKey<FormState>();late Map<String,TextEditingController> controllers;
   String? error;
+  bool attemptedSubmit=false;
   @override void initState(){super.initState();controllers={for(final f in widget.fields)f.key:TextEditingController(text:f.initial)};}
   @override void dispose(){for(final c in controllers.values){c.dispose();}super.dispose();}
   Future<void> pick(FieldSpec f)async{
@@ -323,8 +324,22 @@ class _DemoFormState extends State<DemoForm>{
   }
   Map<String,String> values()=>{for(final entry in controllers.entries)entry.key:entry.value.text.trim()};
   // After an unsuccessful submission, keep cross-field feedback in sync with edits.
-  void refreshError(){if(error==null)return;final result=widget.validate?.call(values());if(result!=error)setState(()=>error=result);}
-  void submit(){if(!formKey.currentState!.validate())return;final submitted=values();final result=widget.validate?.call(submitted);if(result!=null){setState(()=>error=result);return;}Navigator.pop(context,submitted);}
+  void refreshError(){
+    if(!attemptedSubmit)return;
+    final current=values();
+    // Cross-field checks only run on valid individual input; Save always
+    // performs the required-field and numeric/date checks as well.
+    final valid=widget.fields.every((f){
+      final value=current[f.key]!;
+      return (!f.required||value.isNotEmpty)
+        && (!f.numeric||validMoney(value))
+        && (!f.date||parseDateKey(value)!=null)
+        && (f.options==null||f.options!.containsKey(value));
+    });
+    final result=valid?widget.validate?.call(current):null;
+    if(result!=error)setState(()=>error=result);
+  }
+  void submit(){attemptedSubmit=true;if(!formKey.currentState!.validate())return;final submitted=values();final result=widget.validate?.call(submitted);if(result!=null){setState(()=>error=result);return;}Navigator.pop(context,submitted);}
   @override Widget build(BuildContext context)=>Padding(padding:EdgeInsets.only(bottom:MediaQuery.viewInsetsOf(context).bottom),child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(22,4,22,22),child:Form(key:formKey,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text(widget.title,style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:6),const Text('Use sample information only.',style:TextStyle(color:muted,fontSize:13)),const SizedBox(height:17),
     for(final f in widget.fields)...[

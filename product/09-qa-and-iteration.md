@@ -29,6 +29,12 @@ No human teach-back, task duration, preference, satisfaction, quantitative usabi
 
 These small justified fixes are prepared before participant testing; the original calculations, existing design and feature scope are preserved. Updated build and CI outcomes are not assumed until observed in the workflow. Real-user findings can still overturn the wording decisions.
 
+## Iteration retest
+
+First iteration (commit `87370488554628437422f79fbdc8874f17e1abda`) passed 25 standard and 25 Chrome automated tests and [web deployment](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52403837699). In a fresh separate in-app browser session the published dashboard and expenses showed the revised labels; privacy showed browser local storage, host technical metadata and clearing website data. The browser's accessibility semantics could be activated by keyboard, but this is not full accessibility certification. A second observation on the live expense form: after submitting 120 on a 100 invoice and typing 110 incrementally, transient valid values (1, 11) cleared the error and it did not reappear at 110. Correcting to 80 cleared it, but the partial-edit behavior still needed improvement. No record was saved from that retest.
+
+Follow-up change: after any Save attempt, cross-field validation continues across subsequent edits, including transitions from valid back to invalid values. The regression test now covers values 1 → 11 → 110 → 80. Native and browser tests run again; do not assume success before checking CI.
+
 ## Participant validation round — not yet conducted
 
 Recruit 5 voluntary participants, test each on a fresh sample workspace and log only P1–P5; use an incognito/private tab or a separate browser profile so personal workspaces are never cleared. Obtain consent for anonymous notes, use the same script and avoid collecting real plan details, records, names, or recordings. See the [moderated kit](07-usability-kit.md). Task success is a hypothesis until observed: at least 4/5 unaided on benefits, estimator, expense; 5/5 correctly explain limitations and find deletion. Collect timing, assistance, observations and a 1–5 ease rating; give no hints until the participant asks or the task is stopped. Retest highest-priority findings after changes.
