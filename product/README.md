@@ -11,6 +11,7 @@ This is a living case study of decisions, delivered functionality, and evidenceâ
 - [05 iOS and App Store readiness](05-release.md)
 - [06 App Store listing and review draft](06-store-listing.md)
 - [07 Moderated usability test kit](07-usability-kit.md)
+- [08 Product decision: prototype now, connected benefits later](08-product-decision.md)
 - [Privacy policy](../PRIVACY.md)
 
 Release decisions remain in the pull request and CI logs. User authorization is required before signing credentials, paid developer enrollment, analytics, real-data integrations, or submission.

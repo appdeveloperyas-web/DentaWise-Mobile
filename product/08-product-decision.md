@@ -1,0 +1,22 @@
+# Product decision record — 2026-12-28
+
+## Decision and accountable scope
+The product lead confirmed that the current milestone is a fictional-data-only prototype, with real insurer/user data connections considered later. This is a product scope decision, not authorization to integrate insurers, handle personal records or enroll in paid services.
+
+**Now:** retain the app's fully functional sample calculator, benefit ledger, expense and quote tracking, local privacy controls and fictional onboarding. Validate on iOS, run scripted usability sessions with fictional examples, refine UI and test on a physical iPhone via approved signing/TestFlight.
+
+**Later:** validate the desirability and feasibility of retrieving real benefit allowances and balances from authorized insurance partners. Do not imply insurer integrations are available until verified and contracted.
+
+## Production discovery and delivery gates (not implemented)
+1. Interview users and insurers; confirm which benefit fields are accessible and useful and whether a self-service consent flow is feasible. Avoid collecting personal records in exploratory research.
+2. Obtain written authorization to use official partner APIs or test sandboxes; no scraping insurer portals, no collecting insurer passwords, no paid service without approval.
+3. Define a minimal data contract (anonymous test IDs, benefit category, plan maximum, eligible cost, deductible, renewal date, confidence and source freshness). Use synthetic test fixtures and sandbox responses only.
+4. Complete a separate privacy impact assessment and threat model with qualified reviewers. Determine whether Canadian federal and provincial privacy requirements and Apple's legal-entity rules apply to the intended product and integration.
+5. Design explicit, understandable consent, authorization scope, revocation, retention/deletion, encryption in transit and at rest, least-privilege access, audit and incident response. Do not store actual medical/insurance details in SharedPreferences; current storage is prototype-only.
+6. Pilot using sandbox connections and fictional data. Set measured reliability, data correctness, authentication and failure/expiry acceptance criteria.
+7. Obtain separate product-lead approval for real data, production credentials, contracts, signing, financial commitments and publication. No secret keys in GitHub commits or case study.
+
+## Evidence and next steps
+Cloud iOS baseline has passed 23 tests, simulator launch and unsigned device compilation; a newer run adds two accessibility tests and automatic bundle checks. No user usability sessions, physical iPhone validation or live insurance connection has occurred. The next product-management milestone is a real usability study with the [test kit](07-usability-kit.md). App Store submission of a demo is not assumed acceptable; assess app completeness and lasting usefulness before public distribution.
+
+Review references: [Apple App Review](https://developer.apple.com/app-store/review/), [Canadian privacy accountability guidance](https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/p_principle/principles/p_accountability/), [Canadian privacy consent](https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/p_principle/principles/p_consent/). Applicability to the eventual service must be reviewed rather than assumed.

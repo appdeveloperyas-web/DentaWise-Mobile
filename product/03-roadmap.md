@@ -14,5 +14,6 @@ Prioritization uses MoSCoW to avoid fabricated reach, effort or impact scores.
 - Prototype: rule-based Flutter mobile app, local fictional records; Android build baseline.
 - iOS validation: native navigation adaptation, app icon, policy, tests and macOS CI.
 - Usability: moderated tasks with five additional participants; document actual outcomes and revisions.
-- Release candidate: accessibility, real-device QA, dependency and privacy review; decide whether support for real amounts is appropriate.
-- Distribution: Apple signature and TestFlight after paid-account approval; submission and review only after release gates.
+- Release candidate: accessibility, real-device QA, dependency and privacy review; the product lead selected a fictional-only MVP for now, with real insurer connectivity as a later phase. See [decision record](08-product-decision.md).
+- Distribution: Apple signature and TestFlight after paid-account approval; submission and review only after release gates. The demo is not yet approved for public consumer release.
+- Future product: validate insurer integrations and real-data use with authorized providers, security and privacy due diligence, and a separately approved production PRD.
