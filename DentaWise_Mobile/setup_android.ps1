@@ -36,7 +36,7 @@ if (-not (Test-Path "android") -or -not (Test-Path "ios")) {
 }
 Invoke-Checked flutter @("pub","get")
 Invoke-Checked dart @("format","lib","test")
-Invoke-Checked flutter @("analyze","--no-fatal-infos","--no-fatal-warnings")
+Invoke-Checked flutter @("analyze")
 Invoke-Checked flutter @("test")
 if (-not $TestOnly) {
   Invoke-Checked flutter @("build","apk","--debug")

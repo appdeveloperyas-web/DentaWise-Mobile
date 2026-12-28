@@ -111,4 +111,26 @@ void main() {
     expect(find.text('Undo'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Expense form rejects overpayment then saves a valid fictional expense', (tester) async {
+    final storage = MemoryStorage();
+    await launch(tester, storage);
+    await tab(tester, 'Expenses');
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
+    await fill(tester, 'Sample service label', 'Fictional cleaning');
+    await fill(tester, 'Invoice (CAD)', '100');
+    await fill(tester, 'Insurer actually paid (CAD)', '101');
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment cannot exceed the invoice.'), findsOneWidget);
+    expect(storage.value, isNull);
+    await fill(tester, 'Insurer actually paid (CAD)', '80');
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(storage.workspace.left, 2225);
+    expect(storage.workspace.expenses.any((e) => e.service == 'Fictional cleaning'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }

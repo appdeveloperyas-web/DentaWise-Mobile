@@ -13,4 +13,7 @@ for platform in android ios; do
   fi
 done
 if [[ ! -f .metadata ]]; then cp "$scaffold/dentawise/.metadata" .metadata; fi
-sed -i 's/android:label="dentawise"/android:label="DentaWise"/' android/app/src/main/AndroidManifest.xml
+sed -i.bak 's/android:label="dentawise"/android:label="DentaWise"/' android/app/src/main/AndroidManifest.xml
+rm -f android/app/src/main/AndroidManifest.xml.bak
+sed -i.bak 's/<string>Dentawise<\/string>/<string>DentaWise<\/string>/' ios/Runner/Info.plist
+rm -f ios/Runner/Info.plist.bak
