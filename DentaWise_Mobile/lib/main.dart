@@ -15,7 +15,8 @@ bool validMoney(String s){final n=parsed(s);return n.isFinite&&n>=0&&n<=1000000;
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const DentaWiseApp());}
 
 class DentaWiseApp extends StatelessWidget{
-  const DentaWiseApp({super.key});
+  final WorkspaceStorage? storage;
+  const DentaWiseApp({super.key, this.storage});
   @override Widget build(BuildContext context){
     final scheme=ColorScheme.fromSeed(seedColor:teal,brightness:Brightness.light,surface:Colors.white);
     return MaterialApp(title:'DentaWise',debugShowCheckedModeBanner:false,
@@ -31,13 +32,28 @@ class DentaWiseApp extends StatelessWidget{
           enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:const BorderSide(color:line)),
           focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:const BorderSide(color:teal,width:1.5))),
         navigationBarTheme:const NavigationBarThemeData(backgroundColor:Colors.white,indicatorColor:pale,height:70,labelBehavior:NavigationDestinationLabelBehavior.alwaysShow)),
-      home:const Home());
+      home:Home(storage:storage));
   }
 }
 
-class Home extends StatefulWidget {const Home({super.key});@override State<Home> createState()=>_HomeState();}
+/// A small persistence boundary: production keeps sample data on-device; widget
+/// tests can exercise the exact same UI with an isolated fictional workspace.
+abstract class WorkspaceStorage {
+  Future<String?> read();
+  Future<void> write(String value);
+}
+class PreferencesWorkspaceStorage implements WorkspaceStorage {
+  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
+  @override Future<String?> read() => _prefs.getString(storageKey);
+  @override Future<void> write(String value) => _prefs.setString(storageKey,value);
+}
+class Home extends StatefulWidget {
+  final WorkspaceStorage? storage;
+  const Home({super.key, this.storage});
+  @override State<Home> createState()=>_HomeState();
+}
 class _HomeState extends State<Home>{
-  final prefs=SharedPreferencesAsync();
+  late final WorkspaceStorage storage = widget.storage ?? PreferencesWorkspaceStorage();
   Workspace data=Workspace.demo();
   bool loading=true;
   String? loadWarning;
@@ -47,7 +63,7 @@ class _HomeState extends State<Home>{
   Future<void> saveQueue=Future.value();
   @override void initState(){super.initState();load();}
   Future<void> load()async{
-    try{final raw=await prefs.getString(storageKey);if(raw!=null){data=Workspace.fromJson(jsonDecode(raw) as Map<String,dynamic>);}}
+    try{final raw=await storage.read();if(raw!=null){data=Workspace.fromJson(jsonDecode(raw) as Map<String,dynamic>);}}
     catch(_){loadWarning='Saved sample data could not be read. Demo values are shown; stored data was not overwritten.';}
     if(!mounted)return;
     setState((){loading=false;selectedPlan=data.plans.isEmpty?'none':data.plans.first.id;rate.text=data.plan(selectedPlan)?.rate.toStringAsFixed(0)??'0';});
@@ -55,7 +71,7 @@ class _HomeState extends State<Home>{
   void update(VoidCallback action,[String? message]){
     setState(action);
     final snapshot=jsonEncode(data.toJson());
-    saveQueue=saveQueue.catchError((Object _){ }).then((_)async{try{await prefs.setString(storageKey,snapshot);}catch(_){if(mounted)snack('Changes could not be saved; export sample data before closing.');}});
+    saveQueue=saveQueue.catchError((Object _){ }).then((_)async{try{await storage.write(snapshot);}catch(_){if(mounted)snack('Changes could not be saved; export sample data before closing.');}});
     if(message!=null)snack(message);
   }
   void snack(String message){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),behavior:SnackBarBehavior.floating));}
@@ -65,7 +81,7 @@ class _HomeState extends State<Home>{
     final back=page==4&&morePage!='menu';
     return Scaffold(
       appBar:AppBar(leading:back?IconButton(onPressed:()=>setState(()=>morePage='menu'),icon:const Icon(Icons.arrow_back),tooltip:'Back'):null,
-        title:Row(children:[Container(width:36,height:36,decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.auto_awesome_rounded,color:Colors.white,size:21)),const SizedBox(width:9),const Text('DentaWise',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,letterSpacing:-.65)),]),
+        title:Row(children:[Container(width:36,height:36,decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.auto_awesome_rounded,color:Colors.white,size:21)),const SizedBox(width:9),const Flexible(child:Text('DentaWise',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,letterSpacing:-.65))),]),
         actions:[const Padding(padding:EdgeInsets.symmetric(vertical:11,horizontal:8),child:Chip(label:Text('DEMO',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:teal)),backgroundColor:pale,side:BorderSide.none,padding:EdgeInsets.all(0))),IconButton(onPressed:()=>navigate(4,destination:'about'),icon:const Icon(Icons.info_outline),tooltip:'About DentaWise')]),
       body:loading?const Center(child:CircularProgressIndicator()):SafeArea(top:false,child:LayoutBuilder(builder:(context,constraints){
         return Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:680),
@@ -151,7 +167,7 @@ class _HomeState extends State<Home>{
     return [heading('Cost estimator','Model what you may pay before a dental visit.'),
       card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         titleRow('Enter a written quote',sub:'Use sample costs and plan assumptions.'),space(),
-        DropdownButtonFormField<String>(value:selectedPlan,isExpanded:true,decoration:const InputDecoration(labelText:'Benefit plan'),items:[const DropdownMenuItem(value:'none',child:Text('No coverage')),for(final p in data.plans)DropdownMenuItem(value:p.id,child:Text(p.member,overflow:TextOverflow.ellipsis))],onChanged:(v)=>setState((){selectedPlan=v??'none';rate.text=data.plan(selectedPlan)?.rate.toStringAsFixed(0)??'0';deductible.text='0';})),space(),
+        DropdownButtonFormField<String>(key:ValueKey(selectedPlan),value:selectedPlan,isExpanded:true,decoration:const InputDecoration(labelText:'Benefit plan'),items:[const DropdownMenuItem(value:'none',child:Text('No coverage')),for(final p in data.plans)DropdownMenuItem(value:p.id,child:Text(p.member,overflow:TextOverflow.ellipsis))],onChanged:(v)=>setState((){selectedPlan=v??'none';rate.text=data.plan(selectedPlan)?.rate.toStringAsFixed(0)??'0';deductible.text='0';})),space(),
         numberInput(quote,'Quoted cost (CAD)'),space(12),numberInput(eligible,'Eligible fee (CAD)',helper:'Amount the plan considers eligible.'),space(12),
         if(p!=null)...[numberInput(rate,'Coverage rate (%)'),space(12),numberInput(deductible,'Remaining deductible (CAD)')],if(!valid)const Padding(padding:EdgeInsets.only(top:12),child:Text('Enter non-negative amounts and a rate of 0–100%.',style:TextStyle(color:Colors.redAccent,fontSize:13))),
       ])),space(),if(result!=null)card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -178,7 +194,7 @@ class _HomeState extends State<Home>{
     final total=records.fold<double>(0,(a,e)=>a+e.invoice),paid=records.fold<double>(0,(a,e)=>a+e.paid);
     return [heading('Dental expenses','Record sample invoices and actual reimbursements.'),FilledButton.icon(onPressed:()=>editExpense(),icon:const Icon(Icons.add),label:const Text('Add expense')),space(),
       Row(children:[Expanded(child:smallStat('Insurer paid',money(paid),Icons.check_circle_outline)),const SizedBox(width:10),Expanded(child:smallStat('Out of pocket',money(total-paid),Icons.payments_outlined))]),space(),
-      DropdownButtonFormField<String>(value:expenseFilter,isExpanded:true,decoration:const InputDecoration(labelText:'Filter by plan'),items:[const DropdownMenuItem(value:'all',child:Text('All plans')),const DropdownMenuItem(value:'none',child:Text('No coverage')),for(final p in data.plans)DropdownMenuItem(value:p.id,child:Text(p.member))],onChanged:(v)=>setState(()=>expenseFilter=v??'all')),space(),
+      DropdownButtonFormField<String>(key:ValueKey(expenseFilter),value:expenseFilter,isExpanded:true,decoration:const InputDecoration(labelText:'Filter by plan'),items:[const DropdownMenuItem(value:'all',child:Text('All plans')),const DropdownMenuItem(value:'none',child:Text('No coverage')),for(final p in data.plans)DropdownMenuItem(value:p.id,child:Text(p.member))],onChanged:(v)=>setState(()=>expenseFilter=v??'all')),space(),
       card(Column(children:[titleRow('Expense history',sub:'${records.length} records'),if(records.isEmpty)empty('No matching expenses','Add an expense or change the filter.')else for(final e in records)expenseRow(e)]))];
   }
   Widget menuRow(IconData icon,String title,String sub,String destination)=>ListTile(contentPadding:const EdgeInsets.symmetric(vertical:7,horizontal:3),leading:Container(width:42,height:42,decoration:BoxDecoration(color:pale,borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:teal)),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text(sub,style:const TextStyle(color:muted,fontSize:12)),trailing:const Icon(Icons.chevron_right,color:muted),onTap:()=>setState(()=>morePage=destination));
@@ -190,7 +206,7 @@ class _HomeState extends State<Home>{
       menuRow(Icons.health_and_safety_outlined,'Affordability resources','Official Canadian dental plan resources','resources'),const Divider(height:1,color:line),
       menuRow(Icons.settings_outlined,'Settings & demo data','Reset, clear or copy sample records','settings'),const Divider(height:1,color:line),
       menuRow(Icons.info_outline,'About DentaWise','Research, scope and limitations','about')]))]};
-  Widget appointmentRow(Appointment a,{bool actions=true}){final date=DateTime.tryParse(a.date);return Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Column(children:[
+  Widget appointmentRow(Appointment a,{bool actions=true}){final date=parseDateKey(a.date);return Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Column(children:[
     Row(children:[Container(width:49,height:52,decoration:BoxDecoration(color:pale,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(date?.day.toString()??'—',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:teal)),Text(date==null?'Date':months[date.month-1].toUpperCase(),style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:teal))])),
       const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a.label,style:const TextStyle(fontWeight:FontWeight.w700)),Text(a.member,style:const TextStyle(color:muted,fontSize:12))])),if(a.done)const Icon(Icons.check_circle,color:teal)]),
     if(actions)Wrap(alignment:WrapAlignment.end,children:[TextButton(onPressed:()=>update(()=>putAppointment(a.toggle()),a.done?'Visit reopened.':'Visit complete.'),child:Text(a.done?'Undo':'Mark done')),TextButton(onPressed:()=>editAppointment(a),child:const Text('Edit')),TextButton(onPressed:()=>removeAppointment(a),child:const Text('Remove',style:TextStyle(color:Colors.redAccent)))]),
@@ -207,16 +223,16 @@ class _HomeState extends State<Home>{
   List<Widget> resources()=>[heading('Resources','Explore trusted official information and ask your providers.'),resource('Canadian Dental Care Plan','Learn about the federal program directly from Canada.ca. DentaWise does not determine eligibility.','https://www.canada.ca/en/services/benefits/dental/dental-care-plan.html'),space(),resource('Eligibility criteria','Check current eligibility directly. Running out of a private plan does not automatically establish eligibility.','https://www.canada.ca/en/services/benefits/dental/dental-care-plan/qualify.html'),space(),notice('Talk to your insurer','Confirm current balance, eligible fees and preauthorization. Ask your dentist for a written itemized estimate.')];
   List<Widget> settings()=>[heading('Settings & demo data','Manage fictional data kept on this device.'),notice('Sample information only','Local preferences are not encrypted health-record storage. Do not enter real names, policy IDs or personal medical details.',warning:true),space(),
     card(Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[titleRow('Your workspace'),space(),OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(data.toJson())));if(mounted)snack('Sample JSON copied to clipboard.');},icon:const Icon(Icons.copy),label:const Text('Copy demo JSON')),space(8),
-      OutlinedButton(onPressed:()async{if(await confirm('Reset demo?','Replace the current sample entries with the original fictional records.'))update((){data=Workspace.demo();selectedPlan='p1';expenseFilter='all';rate.text='80';},'Demo restored.');},child:const Text('Reset demo data')),
-      space(8),TextButton(onPressed:()async{if(await confirm('Clear sample records?','All records in this local workspace will be removed.'))update((){data=Workspace.empty();selectedPlan='none';expenseFilter='all';rate.text='0';},'Workspace cleared.');},child:const Text('Clear all sample data',style:TextStyle(color:Colors.redAccent)))]))];
+      OutlinedButton(onPressed:()async{if(await confirm('Reset demo?','Replace the current sample entries with the original fictional records.') && mounted)update((){data=Workspace.demo();selectedPlan='p1';expenseFilter='all';rate.text='80';},'Demo restored.');},child:const Text('Reset demo data')),
+      space(8),TextButton(onPressed:()async{if(await confirm('Clear sample records?','All records in this local workspace will be removed.') && mounted)update((){data=Workspace.empty();selectedPlan='none';expenseFilter='all';rate.text='0';},'Workspace cleared.');},child:const Text('Clear all sample data',style:TextStyle(color:Colors.redAccent)))]))];
   List<Widget> about()=>[heading('About DentaWise','Research-led dental benefits planning prototype.'),Row(children:[Expanded(child:smallStat('Interviews','5',Icons.groups_outlined)),const SizedBox(width:10),Expanded(child:smallStat('Cost barrier','4/5',Icons.trending_up))]),space(),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('Research insight'),space(8),const Text('Three of three insured interview participants reported postponing care after their coverage ran out. The five interviews are exploratory, not representative of Canada.'),space(14),titleRow('Scope of this MVP'),space(8),const Text('• Transparent rule-based estimates, not a connected AI model.\n• No live insurance integration or coordination of benefits.\n• No automatic reminders or medical advice.\n• Fictional local data only; no shared web/mobile account or secure healthcare backend.',style:TextStyle(height:1.65,color:muted))])),space(),notice('Next validation','Try sample cases, then run usability sessions and verify calculation assumptions against real plan documents before developing secure integrations.')];
 
   Future<bool> confirm(String title,String msg)async=>await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:Text(msg),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]))??false;
   void putAppointment(Appointment a){data.appointments.removeWhere((x)=>x.id==a.id);data.appointments.add(a);}
-  Future<void> removePlan(Plan p)async{if(data.expenses.any((e)=>e.planId==p.id)){snack('Remove or reassign this plan’s expenses first.');return;}if(await confirm('Remove benefit plan?','This deletes the sample plan from your local workspace.'))update(()=>data.plans.removeWhere((x)=>x.id==p.id),'Plan removed.');}
-  Future<void> removeExpense(Expense e)async{if(await confirm('Remove expense?','Its reimbursement will no longer count toward the benefit balance.'))update(()=>data.expenses.removeWhere((x)=>x.id==e.id),'Expense removed.');}
-  Future<void> removeAppointment(Appointment a)async{if(await confirm('Remove appointment?','This removes the sample appointment.'))update(()=>data.appointments.removeWhere((x)=>x.id==a.id),'Appointment removed.');}
-  Future<void> removeQuote(Quote q)async{if(await confirm('Remove quote?','This removes the sample quote.'))update(()=>data.quotes.removeWhere((x)=>x.id==q.id),'Quote removed.');}
+  Future<void> removePlan(Plan p)async{if(data.expenses.any((e)=>e.planId==p.id)){snack('Remove or reassign this plan’s expenses first.');return;}if(await confirm('Remove benefit plan?','This deletes the sample plan from your local workspace.') && mounted)update((){data.plans.removeWhere((x)=>x.id==p.id);if(selectedPlan==p.id){selectedPlan='none';rate.text='0';deductible.text='0';}if(expenseFilter==p.id)expenseFilter='all';},'Plan removed.');}
+  Future<void> removeExpense(Expense e)async{if(await confirm('Remove expense?','Its reimbursement will no longer count toward the benefit balance.') && mounted)update(()=>data.expenses.removeWhere((x)=>x.id==e.id),'Expense removed.');}
+  Future<void> removeAppointment(Appointment a)async{if(await confirm('Remove appointment?','This removes the sample appointment.') && mounted)update(()=>data.appointments.removeWhere((x)=>x.id==a.id),'Appointment removed.');}
+  Future<void> removeQuote(Quote q)async{if(await confirm('Remove quote?','This removes the sample quote.') && mounted)update(()=>data.quotes.removeWhere((x)=>x.id==q.id),'Quote removed.');}
 
   Future<void> editPlan([Plan? old])async{
     final form=DemoForm(title:old==null?'Add benefit plan':'Edit benefit plan',fields:[
@@ -228,7 +244,7 @@ class _HomeState extends State<Home>{
     ],validate:(v){if(parsed(v['rate']!)>100)return 'Rate must be between 0 and 100.';final existing=data.expenses.where((e)=>e.planId==old?.id).fold<double>(0,(a,e)=>a+e.paid);if(parsed(v['used']!)+existing>parsed(v['maximum']!)+0.001)return 'Starting usage and reimbursements cannot exceed annual maximum.';return null;});
     final v=await showForm(form);if(v==null||!mounted)return;
     final p=Plan(id:old?.id??newId(),member:v['member']!,provider:v['provider']!,maximum:parsed(v['maximum']!),startingUsed:parsed(v['used']!),rate:parsed(v['rate']!),renewal:v['renewal']!);
-    update((){data.plans.removeWhere((x)=>x.id==p.id);data.plans.add(p);},'Plan saved.');
+    update((){final index=data.plans.indexWhere((x)=>x.id==p.id);if(index>=0){data.plans[index]=p;}else{data.plans.add(p);}if(selectedPlan==p.id){rate.text=p.rate.toStringAsFixed(0);}},'Plan saved.');
   }
   Future<void> editExpense([Expense? old])async{
     final options={'none':'No coverage',for(final p in data.plans)p.id:p.member};
@@ -276,7 +292,7 @@ class _DemoFormState extends State<DemoForm>{
   @override void initState(){super.initState();controllers={for(final f in widget.fields)f.key:TextEditingController(text:f.initial)};}
   @override void dispose(){for(final c in controllers.values){c.dispose();}super.dispose();}
   Future<void> pick(FieldSpec f)async{
-    final c=controllers[f.key]!,initial=DateTime.tryParse(c.text)??DateTime.now(),min=DateTime(2000),max=DateTime(2100,12,31);
+    final c=controllers[f.key]!,initial=parseDateKey(c.text)??DateTime.now(),min=DateTime(2000),max=DateTime(2100,12,31);
     final d=await showDatePicker(context:context,initialDate:initial.isBefore(min)?min:initial.isAfter(max)?max:initial,firstDate:min,lastDate:max);
     if(d!=null&&mounted)setState(()=>c.text=dateKey(d));
   }
@@ -286,7 +302,7 @@ class _DemoFormState extends State<DemoForm>{
     for(final f in widget.fields)...[
       if(f.options!=null)DropdownButtonFormField<String>(value:f.options!.containsKey(controllers[f.key]!.text)?controllers[f.key]!.text:f.options!.keys.first,isExpanded:true,decoration:InputDecoration(labelText:f.label),items:[for(final e in f.options!.entries)DropdownMenuItem(value:e.key,child:Text(e.value,overflow:TextOverflow.ellipsis))],onChanged:(v)=>controllers[f.key]!.text=v??f.options!.keys.first)
       else TextFormField(controller:controllers[f.key],readOnly:f.date,onTap:f.date?()=>pick(f):null,maxLength:f.numeric||f.date?null:120,keyboardType:f.numeric?const TextInputType.numberWithOptions(decimal:true):TextInputType.text,
-        decoration:InputDecoration(labelText:f.label,counterText:'',suffixIcon:f.date?const Icon(Icons.calendar_today_outlined):null),validator:(v){final value=v?.trim()??'';if(f.required&&value.isEmpty)return 'Required';if(f.numeric&&!validMoney(value))return 'Enter a valid non-negative amount';if(f.date&&DateTime.tryParse(value)==null)return 'Choose a valid date';return null;}),
+        decoration:InputDecoration(labelText:f.label,counterText:'',suffixIcon:f.date?const Icon(Icons.calendar_today_outlined):null),validator:(v){final value=v?.trim()??'';if(f.required&&value.isEmpty)return 'Required';if(f.numeric&&!validMoney(value))return 'Enter a valid non-negative amount';if(f.date&&parseDateKey(value)==null)return 'Choose a valid date';return null;}),
       const SizedBox(height:13)],
     if(error!=null)...[Text(error!,style:const TextStyle(color:Colors.redAccent,fontSize:13)),const SizedBox(height:10)],
     FilledButton(onPressed:submit,child:const Text('Save')),TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancel')),

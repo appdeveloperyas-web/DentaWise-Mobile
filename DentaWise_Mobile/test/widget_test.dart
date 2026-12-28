@@ -1,0 +1,114 @@
+import 'dart:convert';
+
+import 'package:dentawise/core.dart';
+import 'package:dentawise/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class MemoryStorage implements WorkspaceStorage {
+  String? value;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String snapshot) async { value = snapshot; }
+  Workspace get workspace => Workspace.fromJson(jsonDecode(value!) as Map<String, dynamic>);
+}
+
+Future<void> launch(WidgetTester tester, MemoryStorage storage, {Size size = const Size(430, 950)}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(DentaWiseApp(storage: storage));
+  await tester.pumpAndSettle();
+}
+
+Future<void> tab(WidgetTester tester, String label) async {
+  await tester.tap(find.widgetWithText(NavigationDestination, label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> fill(WidgetTester tester, String label, String value) async {
+  final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == label);
+  await tester.ensureVisible(field);
+  await tester.enterText(field, value);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('Fictional dashboard displays expected household balance', (tester) async {
+    await launch(tester, MemoryStorage());
+    expect(find.text('Your dental benefits'), findsOneWidget);
+    expect(find.text(r'$2,305.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('All destinations open on a narrow mobile screen', (tester) async {
+    await launch(tester, MemoryStorage(), size: const Size(360, 800));
+    for (final entry in {'Benefits': 'My benefits', 'Estimate': 'Cost estimator', 'Expenses': 'Dental expenses', 'More': 'More', 'Home': 'Your dental benefits'}.entries) {
+      await tab(tester, entry.key);
+      expect(find.text(entry.value), findsWidgets);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('Estimator updates the visible payment and out-of-pocket amount', (tester) async {
+    await launch(tester, MemoryStorage());
+    await tab(tester, 'Estimate');
+    await fill(tester, 'Quoted cost (CAD)', '1000');
+    await fill(tester, 'Eligible fee (CAD)', '800');
+    await fill(tester, 'Remaining deductible (CAD)', '50');
+    await tester.scrollUntilVisible(find.text('Estimated out-of-pocket'), 220, scrollable:find.byType(Scrollable).first);
+    expect(find.text(r'$400.00'), findsOneWidget);
+    expect(find.text(r'$600.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Clear and reset preserve local state and require confirmation', (tester) async {
+    final storage = MemoryStorage();
+    await launch(tester, storage);
+    await tab(tester, 'More');
+    await tester.tap(find.text('Settings & demo data'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Clear all sample data'));
+    await tester.tap(find.text('Clear all sample data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(storage.value, isNull);
+    await tester.tap(find.text('Clear all sample data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(storage.workspace.plans, isEmpty);
+    await tester.tap(find.text('Reset demo data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(storage.workspace.left, 2305);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Stored fictional workspace survives a fresh app launch', (tester) async {
+    final storage = MemoryStorage();
+    final workspace = Workspace.demo();
+    workspace.expenses.add(const Expense(id: 'test', planId: 'p1', service: 'Fictional cleaning', date: '2026-12-28', invoice: 100, paid: 80));
+    storage.value = jsonEncode(workspace.toJson());
+    await launch(tester, storage);
+    expect(find.text(r'$2,225.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Appointments can be completed and persisted', (tester) async {
+    final storage = MemoryStorage();
+    await launch(tester, storage);
+    await tab(tester, 'More');
+    await tester.tap(find.text('Appointments'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark done'));
+    await tester.pumpAndSettle();
+    expect(storage.workspace.appointments.single.done, isTrue);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

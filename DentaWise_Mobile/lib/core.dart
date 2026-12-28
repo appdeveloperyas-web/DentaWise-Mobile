@@ -12,10 +12,11 @@ class Estimate {
 
   factory Estimate.calculate({required double quote, required double eligible,
     required double rate, required double deductible, required double balance}) {
-    quote = nonnegative(quote);
-    eligible = math.min(quote, nonnegative(eligible));
+    quote = cents(nonnegative(quote));
+    eligible = math.min(quote, cents(nonnegative(eligible)));
     rate = math.min(100, nonnegative(rate)) / 100;
-    deductible = math.min(eligible, nonnegative(deductible));
+    deductible = math.min(eligible, cents(nonnegative(deductible)));
+    balance = cents(nonnegative(balance));
     final potential = cents(math.max(0, eligible - deductible) * rate);
     final paid = cents(math.min(quote, math.min(potential, nonnegative(balance))));
     return Estimate(quote: cents(quote), eligible: cents(eligible),
@@ -33,15 +34,20 @@ String money(num value) {
   return '\$$whole.${parts.last}';
 }
 String dateKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-int? daysUntil(String value, {DateTime? now}) {
+DateTime? parseDateKey(String value) {
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
   final date = DateTime.tryParse(value);
+  return date != null && dateKey(date) == value ? date : null;
+}
+int? daysUntil(String value, {DateTime? now}) {
+  final date = parseDateKey(value);
   if (date == null) return null;
   final today = now ?? DateTime.now();
   return DateTime.utc(date.year,date.month,date.day).difference(DateTime.utc(today.year,today.month,today.day)).inDays;
 }
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String prettyDate(String value) {
-  final d = DateTime.tryParse(value);
+  final d = parseDateKey(value);
   return d == null ? 'Not set' : '${months[d.month - 1]} ${d.day}, ${d.year}';
 }
 

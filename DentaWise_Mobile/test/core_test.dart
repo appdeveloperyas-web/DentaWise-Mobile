@@ -51,4 +51,28 @@ void main(){
     const p=Plan(id:'x',member:'Test',provider:'Demo',renewal:'2027-01-01',maximum:100,startingUsed:200,rate:80);
     expect(p.left([]),0);
   });
+  test('invalid calendar dates are rejected', () {
+    expect(daysUntil('2027-02-30'), isNull);
+    expect(prettyDate('invalid'), 'Not set');
+    expect(parseDateKey('2028-02-29'), DateTime(2028,2,29));
+  });
+  test('estimate rejects non-finite negative inputs', () {
+    final e = Estimate.calculate(quote: double.nan, eligible: 200, rate: double.infinity, deductible: -5, balance: -10);
+    expect(e.quote, 0);
+    expect(e.paid, 0);
+    expect(e.outOfPocket, 0);
+    expect(e.remaining, 0);
+  });
+  test('currency rounding never promises more than the recorded balance', () {
+    final e = Estimate.calculate(quote: 10.011, eligible: 10.011, rate: 100, deductible: 0, balance: 5.004);
+    expect(e.paid, 5);
+    expect(e.outOfPocket, 5.01);
+    expect(e.remaining, 0);
+    expect(e.limited, isTrue);
+  });
+  test('appointment completion round trips through saved data', () {
+    final w = Workspace.demo();
+    w.appointments[0] = w.appointments[0].toggle();
+    expect(Workspace.fromJson(w.toJson()).appointments[0].done, isTrue);
+  });
 }
