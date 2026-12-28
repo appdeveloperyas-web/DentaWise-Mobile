@@ -1,0 +1,14 @@
+# DentaWise — Product Management portfolio
+
+Product lead: Yasaman Azizi. An iOS-first dental-benefit planning concept, with existing Android support retained.
+
+This is a living case study of decisions, delivered functionality, and evidence—not a claim of market validation. The app remains a fictional-data prototype. Research participants are anonymized; raw interviews and personal records are not published.
+
+- [01 Discovery and research](01-discovery.md)
+- [02 Product definition / PRD](02-product-definition.md)
+- [03 Prioritization and roadmap](03-roadmap.md)
+- [04 Validation, metrics and QA](04-validation.md)
+- [05 iOS and App Store readiness](05-release.md)
+- [Privacy policy](../PRIVACY.md)
+
+Release decisions remain in the pull request and CI logs. User authorization is required before signing credentials, paid developer enrollment, analytics, real-data integrations, or submission.

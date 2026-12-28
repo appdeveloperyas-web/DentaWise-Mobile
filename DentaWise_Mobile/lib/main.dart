@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core.dart';
@@ -7,6 +9,7 @@ import 'core.dart';
 const ink=Color(0xFF17333A), teal=Color(0xFF087E78), dark=Color(0xFF103C40),
   bg=Color(0xFFF4F8F7), muted=Color(0xFF657E82), pale=Color(0xFFE6F4EF),
   line=Color(0xFFDCE8E5), amber=Color(0xFF805D2C);
+const privacyPolicyUrl='https://github.com/appdeveloperyas-web/DentaWise-Mobile/blob/mobile-build-validation/PRIVACY.md';
 const storageKey='dentawise_mobile_demo_v1';
 String newId()=>DateTime.now().microsecondsSinceEpoch.toString();
 String initials(String text)=>text.trim().split(RegExp(r'\s+')).where((x)=>x.isNotEmpty).take(2).map((x)=>x[0].toUpperCase()).join();
@@ -55,7 +58,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home>{
   late final WorkspaceStorage storage = widget.storage ?? PreferencesWorkspaceStorage();
   Workspace data=Workspace.demo();
-  bool loading=true;
+  bool loading=true, needsWorkspace=false;
   String? loadWarning;
   int page=0;
   String morePage='menu', selectedPlan='p1', expenseFilter='all';
@@ -63,7 +66,7 @@ class _HomeState extends State<Home>{
   Future<void> saveQueue=Future.value();
   @override void initState(){super.initState();load();}
   Future<void> load()async{
-    try{final raw=await storage.read();if(raw!=null){data=Workspace.fromJson(jsonDecode(raw) as Map<String,dynamic>);}}
+    try{final raw=await storage.read();if(raw!=null){data=Workspace.fromJson(jsonDecode(raw) as Map<String,dynamic>);}else{needsWorkspace=true;}}
     catch(_){loadWarning='Saved sample data could not be read. Demo values are shown; stored data was not overwritten.';}
     if(!mounted)return;
     setState((){loading=false;selectedPlan=data.plans.isEmpty?'none':data.plans.first.id;rate.text=data.plan(selectedPlan)?.rate.toStringAsFixed(0)??'0';});
@@ -79,11 +82,12 @@ class _HomeState extends State<Home>{
   @override void dispose(){quote.dispose();eligible.dispose();rate.dispose();deductible.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final back=page==4&&morePage!='menu';
+    final ios=Theme.of(context).platform==TargetPlatform.iOS;
     return Scaffold(
-      appBar:AppBar(leading:back?IconButton(onPressed:()=>setState(()=>morePage='menu'),icon:const Icon(Icons.arrow_back),tooltip:'Back'):null,
+      appBar:ios?CupertinoNavigationBar(backgroundColor:bg,transitionBetweenRoutes:false,leading:back?CupertinoButton(padding:EdgeInsets.zero,onPressed:()=>setState(()=>morePage='menu'),child:const Icon(CupertinoIcons.back,color:teal,semanticLabel:'Back')):null,middle:const Text('DentaWise',style:TextStyle(color:ink,fontWeight:FontWeight.w700)),trailing:const Text('DEMO',style:TextStyle(color:teal,fontSize:12,fontWeight:FontWeight.w700))):AppBar(leading:back?IconButton(onPressed:()=>setState(()=>morePage='menu'),icon:const Icon(Icons.arrow_back),tooltip:'Back'):null,
         title:Row(children:[Container(width:36,height:36,decoration:BoxDecoration(color:teal,borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.auto_awesome_rounded,color:Colors.white,size:21)),const SizedBox(width:9),const Flexible(child:Text('DentaWise',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,letterSpacing:-.65))),]),
         actions:[const Padding(padding:EdgeInsets.symmetric(vertical:11,horizontal:8),child:Chip(label:Text('DEMO',style:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:teal)),backgroundColor:pale,side:BorderSide.none,padding:EdgeInsets.all(0))),IconButton(onPressed:()=>navigate(4,destination:'about'),icon:const Icon(Icons.info_outline),tooltip:'About DentaWise')]),
-      body:loading?const Center(child:CircularProgressIndicator()):SafeArea(top:false,child:LayoutBuilder(builder:(context,constraints){
+      body:loading?const Center(child:CircularProgressIndicator.adaptive()):needsWorkspace?welcome():SafeArea(top:false,child:LayoutBuilder(builder:(context,constraints){
         return Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:680),
           child:ListView(key:ValueKey('$page-$morePage'),padding:const EdgeInsets.fromLTRB(18,10,18,24),children:[
             if(loadWarning!=null)...[notice('Storage warning',loadWarning!,warning:true),const SizedBox(height:12)],
@@ -92,7 +96,13 @@ class _HomeState extends State<Home>{
             const Text('Sample data only · Estimates are not coverage guarantees.',style:TextStyle(color:muted,fontSize:12),textAlign:TextAlign.center),
           ])));
       })),
-      bottomNavigationBar:NavigationBar(selectedIndex:page,onDestinationSelected:(i)=>navigate(i),destinations:const [
+      bottomNavigationBar:loading||needsWorkspace?null:ios?CupertinoTabBar(currentIndex:page,activeColor:teal,inactiveColor:muted,backgroundColor:Colors.white,onTap:(i)=>navigate(i),items:const [
+        BottomNavigationBarItem(icon:Icon(CupertinoIcons.house),activeIcon:Icon(CupertinoIcons.house_fill),label:'Home'),
+        BottomNavigationBarItem(icon:Icon(CupertinoIcons.creditcard),activeIcon:Icon(CupertinoIcons.creditcard_fill),label:'Benefits'),
+        BottomNavigationBarItem(icon:Icon(CupertinoIcons.chart_bar),label:'Estimate'),
+        BottomNavigationBarItem(icon:Icon(CupertinoIcons.doc_text),label:'Expenses'),
+        BottomNavigationBarItem(icon:Icon(CupertinoIcons.ellipsis),label:'More'),
+      ]):NavigationBar(selectedIndex:page,onDestinationSelected:(i)=>navigate(i),destinations:const [
         NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home_rounded),label:'Home'),
         NavigationDestination(icon:Icon(Icons.wallet_outlined),selectedIcon:Icon(Icons.wallet),label:'Benefits'),
         NavigationDestination(icon:Icon(Icons.calculate_outlined),selectedIcon:Icon(Icons.calculate),label:'Estimate'),
@@ -101,6 +111,19 @@ class _HomeState extends State<Home>{
       ]),
     );
   }
+
+  void startWorkspace(bool sample){update((){data=sample?Workspace.demo():Workspace.empty();needsWorkspace=false;selectedPlan=sample?'p1':'none';rate.text=sample?'80':'0';});}
+  Widget welcome()=>SafeArea(top:false,child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(24),children:[
+    const Icon(CupertinoIcons.shield_lefthalf_fill,size:58,color:teal),space(20),
+    heading('Plan your dental costs','Understand hypothetical benefits, compare costs, and organize a fictional workspace.'),
+    card(Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      titleRow('Choose your starting point'),space(12),
+      FilledButton(onPressed:()=>startWorkspace(true),child:const Text('Explore sample workspace')),
+      space(10),OutlinedButton(onPressed:()=>startWorkspace(false),child:const Text('Start a blank workspace')),
+    ])),space(),notice('Privacy first','No account or connection to your insurer. Use fictional amounts and aliases only. This is not medical advice.'),
+    space(),TextButton(onPressed:openPrivacyPolicy,child:const Text('Privacy policy')),
+  ]))));
+  Future<void> openPrivacyPolicy()async{try{if(!await launchUrl(Uri.parse(privacyPolicyUrl),mode:LaunchMode.externalApplication)&&mounted)snack('Could not open the privacy policy.');}catch(_){if(mounted)snack('Could not open the privacy policy.');}}
 
   Widget heading(String title,String sub)=>Padding(padding:const EdgeInsets.only(bottom:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text(title,style:Theme.of(context).textTheme.headlineMedium),const SizedBox(height:7),Text(sub,style:const TextStyle(color:muted,fontSize:14,height:1.4))]));
@@ -199,12 +222,13 @@ class _HomeState extends State<Home>{
   }
   Widget menuRow(IconData icon,String title,String sub,String destination)=>ListTile(contentPadding:const EdgeInsets.symmetric(vertical:7,horizontal:3),leading:Container(width:42,height:42,decoration:BoxDecoration(color:pale,borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:teal)),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text(sub,style:const TextStyle(color:muted,fontSize:12)),trailing:const Icon(Icons.chevron_right,color:muted),onTap:()=>setState(()=>morePage=destination));
   List<Widget> more()=>switch(morePage){
-    'appointments'=>appointments(),'quotes'=>quotes(),'resources'=>resources(),'settings'=>settings(),'about'=>about(),
+    'appointments'=>appointments(),'quotes'=>quotes(),'resources'=>resources(),'settings'=>settings(),'privacy'=>privacy(),'about'=>about(),
     _=>[heading('More','Keep the rest of your dental planning organized.'),card(Column(children:[
       menuRow(Icons.calendar_month_outlined,'Appointments','Manage planned and completed visits','appointments'),const Divider(height:1,color:line),
       menuRow(Icons.compare_arrows,'Compare quotes','Compare itemized sample costs','quotes'),const Divider(height:1,color:line),
       menuRow(Icons.health_and_safety_outlined,'Affordability resources','Official Canadian dental plan resources','resources'),const Divider(height:1,color:line),
       menuRow(Icons.settings_outlined,'Settings & demo data','Reset, clear or copy sample records','settings'),const Divider(height:1,color:line),
+      menuRow(Icons.privacy_tip_outlined,'Privacy & data','Storage, deletion and privacy policy','privacy'),const Divider(height:1,color:line),
       menuRow(Icons.info_outline,'About DentaWise','Research, scope and limitations','about')]))]};
   Widget appointmentRow(Appointment a,{bool actions=true}){final date=parseDateKey(a.date);return Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Column(children:[
     Row(children:[Container(width:49,height:52,decoration:BoxDecoration(color:pale,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(date?.day.toString()??'—',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:teal)),Text(date==null?'Date':months[date.month-1].toUpperCase(),style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:teal))])),
@@ -225,9 +249,10 @@ class _HomeState extends State<Home>{
     card(Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[titleRow('Your workspace'),space(),OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(data.toJson())));if(mounted)snack('Sample JSON copied to clipboard.');},icon:const Icon(Icons.copy),label:const Text('Copy demo JSON')),space(8),
       OutlinedButton(onPressed:()async{if(await confirm('Reset demo?','Replace the current sample entries with the original fictional records.') && mounted)update((){data=Workspace.demo();selectedPlan='p1';expenseFilter='all';rate.text='80';},'Demo restored.');},child:const Text('Reset demo data')),
       space(8),TextButton(onPressed:()async{if(await confirm('Clear sample records?','All records in this local workspace will be removed.') && mounted)update((){data=Workspace.empty();selectedPlan='none';expenseFilter='all';rate.text='0';},'Workspace cleared.');},child:const Text('Clear all sample data',style:TextStyle(color:Colors.redAccent)))]))];
+  List<Widget> privacy()=>[heading('Privacy & data','Your choices and how this prototype handles information.'),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('On-device only'),space(8),const Text('No account, analytics, ads or server. Fictional entries stay in local preferences; device backups and clipboard behavior are controlled by your operating system. Do not enter real health details or policy identifiers.'),space(14),titleRow('Your controls'),space(8),const Text('Clear sample data in Settings to remove workspace entries, or uninstall the app. Copying JSON uses the system clipboard. External links open in your browser.'),space(12),OutlinedButton(onPressed:openPrivacyPolicy,child:const Text('Open privacy policy')),TextButton(onPressed:()=>navigate(4,destination:'settings'),child:const Text('Manage local data'))]))];
   List<Widget> about()=>[heading('About DentaWise','Research-led dental benefits planning prototype.'),Row(children:[Expanded(child:smallStat('Interviews','5',Icons.groups_outlined)),const SizedBox(width:10),Expanded(child:smallStat('Cost barrier','4/5',Icons.trending_up))]),space(),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('Research insight'),space(8),const Text('Three of three insured interview participants reported postponing care after their coverage ran out. The five interviews are exploratory, not representative of Canada.'),space(14),titleRow('Scope of this MVP'),space(8),const Text('• Transparent rule-based estimates, not a connected AI model.\n• No live insurance integration or coordination of benefits.\n• No automatic reminders or medical advice.\n• Fictional local data only; no shared web/mobile account or secure healthcare backend.',style:TextStyle(height:1.65,color:muted))])),space(),notice('Next validation','Try sample cases, then run usability sessions and verify calculation assumptions against real plan documents before developing secure integrations.')];
 
-  Future<bool> confirm(String title,String msg)async=>await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:Text(msg),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]))??false;
+  Future<bool> confirm(String title,String msg)async=>Theme.of(context).platform==TargetPlatform.iOS?(await showCupertinoDialog<bool>(context:context,builder:(c)=>CupertinoAlertDialog(title:Text(title),content:Text(msg),actions:[CupertinoDialogAction(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),CupertinoDialogAction(isDestructiveAction:true,onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]))??false):await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:Text(msg),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]))??false;
   void putAppointment(Appointment a){data.appointments.removeWhere((x)=>x.id==a.id);data.appointments.add(a);}
   Future<void> removePlan(Plan p)async{if(data.expenses.any((e)=>e.planId==p.id)){snack('Remove or reassign this plan’s expenses first.');return;}if(await confirm('Remove benefit plan?','This deletes the sample plan from your local workspace.') && mounted)update((){data.plans.removeWhere((x)=>x.id==p.id);if(selectedPlan==p.id){selectedPlan='none';rate.text='0';deductible.text='0';}if(expenseFilter==p.id)expenseFilter='all';},'Plan removed.');}
   Future<void> removeExpense(Expense e)async{if(await confirm('Remove expense?','Its reimbursement will no longer count toward the benefit balance.') && mounted)update(()=>data.expenses.removeWhere((x)=>x.id==e.id),'Expense removed.');}

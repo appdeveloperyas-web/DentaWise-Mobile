@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:dentawise/core.dart';
 import 'package:dentawise/main.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class MemoryStorage implements WorkspaceStorage {
@@ -14,13 +16,17 @@ class MemoryStorage implements WorkspaceStorage {
   Workspace get workspace => Workspace.fromJson(jsonDecode(value!) as Map<String, dynamic>);
 }
 
-Future<void> launch(WidgetTester tester, MemoryStorage storage, {Size size = const Size(430, 950)}) async {
+Future<void> launch(WidgetTester tester, MemoryStorage storage, {Size size = const Size(430, 950), bool chooseSample = true}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(DentaWiseApp(storage: storage));
   await tester.pumpAndSettle();
+  if (chooseSample && find.text('Explore sample workspace').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Explore sample workspace'));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> tab(WidgetTester tester, String label) async {
@@ -36,6 +42,33 @@ Future<void> fill(WidgetTester tester, String label, String value) async {
 }
 
 void main() {
+  testWidgets('First launch offers a blank workspace that persists', (tester) async {
+    final storage = MemoryStorage();
+    await launch(tester, storage, chooseSample: false);
+    expect(find.text('Plan your dental costs'), findsOneWidget);
+    expect(find.text('Privacy policy'), findsOneWidget);
+    await tester.tap(find.text('Start a blank workspace'));
+    await tester.pumpAndSettle();
+    expect(storage.workspace.plans, isEmpty);
+    expect(storage.workspace.expenses, isEmpty);
+    expect(find.text('Your dental benefits'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('iPhone native tab bar and privacy controls are reachable', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await launch(tester, MemoryStorage());
+    expect(find.byType(CupertinoTabBar), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Privacy & data'));
+    await tester.tap(find.text('Privacy & data'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open privacy policy'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Fictional dashboard displays expected household balance', (tester) async {
     await launch(tester, MemoryStorage());
     expect(find.text('Your dental benefits'), findsOneWidget);
@@ -75,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(storage.value, isNull);
+    expect(storage.workspace.left, 2305);
     await tester.tap(find.text('Clear all sample data'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
@@ -124,7 +157,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Payment cannot exceed the invoice.'), findsOneWidget);
-    expect(storage.value, isNull);
+    expect(storage.workspace.left, 2305);
     await fill(tester, 'Insurer actually paid (CAD)', '80');
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
