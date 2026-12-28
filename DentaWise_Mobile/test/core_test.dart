@@ -1,0 +1,54 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:dentawise/core.dart';
+
+void main(){
+  test('seeded household has correct balances', () {
+    final w=Workspace.demo(now:DateTime(2026,12,28));
+    expect(w.max,3500);
+    expect(w.used,1195);
+    expect(w.left,2305);
+    expect(w.plan('p1')!.left(w.expenses),1260);
+  });
+  test('reimbursement updates plan balance',(){
+    final w=Workspace.demo();
+    w.expenses.add(const Expense(id:'test',planId:'p1',service:'Sample',date:'2026-12-28',invoice:100,paid:80));
+    expect(w.left,2225);
+    w.expenses.removeWhere((x)=>x.id=='test');
+    expect(w.left,2305);
+  });
+  test('quote and deductible calculated accurately',(){
+    final e=Estimate.calculate(quote:1000,eligible:800,rate:80,deductible:50,balance:1260);
+    expect(e.paid,600);
+    expect(e.outOfPocket,400);
+    expect(e.remaining,660);
+  });
+  test('annual maximum caps payment',(){
+    final e=Estimate.calculate(quote:1000,eligible:800,rate:80,deductible:50,balance:300);
+    expect(e.paid,300);
+    expect(e.outOfPocket,700);
+    expect(e.limited,true);
+  });
+  test('no insurance pays nothing',(){
+    final e=Estimate.calculate(quote:100,eligible:100,rate:0,deductible:0,balance:0);
+    expect(e.paid,0);
+    expect(e.outOfPocket,100);
+  });
+  test('eligible fee cannot exceed quote and rate is capped',(){
+    final e=Estimate.calculate(quote:100,eligible:200,rate:120,deductible:0,balance:100);
+    expect(e.paid,100);
+  });
+  test('deductible cannot exceed eligible fee',(){
+    expect(Estimate.calculate(quote:100,eligible:100,rate:100,deductible:120,balance:100).paid,0);
+  });
+  test('date difference uses calendar days',(){
+    expect(daysUntil('2027-01-01',now:DateTime(2026,12,28,8)),4);
+  });
+  test('workspace round trip preserves all entries',(){
+    final w=Workspace.demo();final restored=Workspace.fromJson(w.toJson());
+    expect(restored.toJson(),w.toJson());
+  });
+  test('plan balance never negative',(){
+    const p=Plan(id:'x',member:'Test',provider:'Demo',renewal:'2027-01-01',maximum:100,startingUsed:200,rate:80);
+    expect(p.left([]),0);
+  });
+}
