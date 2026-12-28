@@ -2,6 +2,9 @@
 
 Verified latest application source `55151cd0ae20fc0a85b367ed313cabe576796a3f`: [iOS CI run 52394364512](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52394364512) completed analysis without issues, all 25 tests, iPhone simulator launch, four privacy manifest checks and unsigned release compilation. Xcode 26.6 and iOS SDK 26.5. Android CI [run 52394364548](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52394364548) also passed. Passing automated tests is not evidence of usability or market demand.
 
+## Expert functional walkthrough (completed)
+The [manual QA record and findings](09-qa-and-iteration.md) documents the live Chrome walkthrough with fictional data, actual calculations, persistence, expense validation, quote transfer, appointment status, privacy and deletion. This is not a participant study. Three improvements are being tested before the moderated sessions.
+
 ## Usability plan (not completed)
 Five moderated sessions with fictional cases. Use the same scenario and avoid participant policy identifiers.
 | Task | Measure | Proposed threshold |

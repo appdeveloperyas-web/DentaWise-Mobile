@@ -114,6 +114,8 @@ void main() {
     await tester.tap(find.text('Privacy & data'));
     await tester.pumpAndSettle();
     expect(find.text('Open privacy policy'), findsOneWidget);
+    expect(find.textContaining('browser local storage'), findsOneWidget);
+    expect(find.textContaining('clear this website’s browser data'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
 
@@ -121,6 +123,7 @@ void main() {
     await launch(tester, MemoryStorage());
     expect(find.text('Your dental benefits'), findsOneWidget);
     expect(find.text(r'$2,305.00'), findsOneWidget);
+    expect(find.text(r'$1,195.00 used'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -196,6 +199,8 @@ void main() {
     final storage = MemoryStorage();
     await launch(tester, storage);
     await tab(tester, 'Expenses');
+    expect(find.text('Logged insurer payments'), findsOneWidget);
+    expect(find.textContaining('Starting plan usage is shown in Benefits'), findsOneWidget);
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     await fill(tester, 'Sample service label', 'Fictional cleaning');
@@ -206,7 +211,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Payment cannot exceed the invoice.'), findsOneWidget);
     expect(storage.workspace.left, 2305);
+    await fill(tester, 'Insurer actually paid (CAD)', '110');
+    expect(find.text('Payment cannot exceed the invoice.'), findsOneWidget);
     await fill(tester, 'Insurer actually paid (CAD)', '80');
+    expect(find.text('Payment cannot exceed the invoice.'), findsNothing);
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
