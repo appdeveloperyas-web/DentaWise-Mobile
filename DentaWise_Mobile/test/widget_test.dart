@@ -4,7 +4,6 @@ import 'package:dentawise/core.dart';
 import 'package:dentawise/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class MemoryStorage implements WorkspaceStorage {
@@ -56,8 +55,6 @@ void main() {
   });
 
   testWidgets('iPhone native tab bar and privacy controls are reachable', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await launch(tester, MemoryStorage());
     expect(find.byType(CupertinoTabBar), findsOneWidget);
     await tester.tap(find.text('More'));
@@ -67,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Open privacy policy'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('Fictional dashboard displays expected household balance', (tester) async {
     await launch(tester, MemoryStorage());
