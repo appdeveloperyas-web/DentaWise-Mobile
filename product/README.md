@@ -13,6 +13,8 @@ This is a living case study of decisions, delivered functionality, and evidenceâ
 - [07 Moderated usability test kit](07-usability-kit.md)
 - [08 Product decision: prototype now, connected benefits later](08-product-decision.md)
 - [09 Expert QA and pre-usability iteration](09-qa-and-iteration.md)
+- [10 Launch and first-user acquisition](10-launch-and-growth.md)
+- [App Store release handoff](../release-assets/02-submit-runbook.md)
 - [Live interactive preview](https://appdeveloperyas-web.github.io/DentaWise-Mobile/) (fictional data only)
 - [Privacy policy](../PRIVACY.md)
 

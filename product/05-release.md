@@ -52,3 +52,7 @@ Download from the successful run's Artifacts section while signed in. Artifacts 
 - [ ] App Review; no guarantee of approval.
 
 Sources: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), [submission requirements](https://developer.apple.com/news/upcoming-requirements/), [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/), [App privacy details](https://developer.apple.com/app-store/app-privacy-details/), [privacy manifests](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
+
+## Latest QA iteration and release preparation
+
+Exact source `588407587d4d3b5b5e75f0e0b68f7c5b787f52f1` passed [iOS CI](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52404630905), including 25 tests, analysis, simulator launch, unsigned release and privacy manifest validation; duplicate PR job cancellation was not a compile error. [Android CI](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52404630849) and [web CI](https://github.com/appdeveloperyas-web/DentaWise-Mobile/actions/runs/52404630927) passed. See [release handoff](../release-assets/02-submit-runbook.md), [store metadata worksheet](../release-assets/01-listing-en-CA.md), [growth plan](10-launch-and-growth.md). Prototype privacy/support pages are deployed via the existing Pages workflow, pending confirmation of the current deployment and a monitored support contact. No signed build, Apple developer membership, clinical data integration or App Store distribution yet.

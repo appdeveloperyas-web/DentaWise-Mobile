@@ -1,0 +1,71 @@
+name: DentaWise App Store screenshot candidates
+on:
+  push:
+    branches: [mobile-build-validation]
+    paths:
+      - 'release-assets/**'
+      - '.github/workflows/store-assets.yml'
+      - 'DentaWise_Mobile/lib/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: store-assets-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screenshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iphone, ipad]
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+      - name: Choose compatible screenshot simulator
+        id: sim
+        shell: bash
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+          device=$(xcrun simctl list devices available -j | python3 release-assets/select_simulator.py "${{ matrix.family }}")
+          test -n "$device"
+          echo "udid=$device" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+      - name: Install isolated screenshot harness
+        working-directory: DentaWise_Mobile
+        shell: bash
+        run: |
+          mkdir -p integration_test test_driver
+          cp ../release-assets/store_screenshots_test.dart integration_test/
+          cp ../release-assets/store_screenshot_driver.dart test_driver/
+          python3 -c "from pathlib import Path; p=Path('pubspec.yaml'); s=p.read_text(); assert 'dev_dependencies:' in s; p.write_text(s.replace('dev_dependencies:', 'dev_dependencies:\n  integration_test:\n    sdk: flutter', 1))"
+          flutter pub get
+      - name: Capture actual Flutter UI on simulator
+        working-directory: DentaWise_Mobile
+        env:
+          DENTAWISE_SHOTS: ${{ runner.temp }}/dentawise-shots
+        run: flutter drive --debug --driver=test_driver/store_screenshot_driver.dart --target=integration_test/store_screenshots_test.dart -d "${{ steps.sim.outputs.udid }}"
+      - name: Verify sizes and package actual screenshots and submission drafts
+        shell: bash
+        run: |
+          export OUT="$RUNNER_TEMP/store-assets"
+          mkdir -p "$OUT/screenshots" "$OUT/metadata"
+          python3 release-assets/verify_screenshots.py "${{ matrix.family }}" "$RUNNER_TEMP/dentawise-shots" "$OUT/screenshots"
+          cp release-assets/01-listing-en-CA.md release-assets/02-submit-runbook.md product/10-launch-and-growth.md "$OUT/metadata/"
+          cp DentaWise_Mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png "$OUT/AppIcon-1024.png"
+          git rev-parse HEAD > "$OUT/source-commit.txt"
+          echo "Actual simulator images, beta scope; visually review and replace with final screenshots after any production UI changes. Do not upload unsigned builds." > "$OUT/READ-ME-FIRST.txt"
+      - name: Upload screenshot candidates and handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: DentaWise-AppStore-${{ matrix.family }}-candidates
+          path: ${{ runner.temp }}/store-assets/
+          if-no-files-found: error
