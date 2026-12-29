@@ -114,14 +114,16 @@ class _HomeState extends State<Home>{
   }
 
   void startWorkspace(bool sample){update((){data=sample?Workspace.demo():Workspace.empty();needsWorkspace=false;selectedPlan=sample?'p1':'none';rate.text=sample?'80':'0';});}
+  void openPrivatePlanner(){Navigator.of(context).push(Theme.of(context).platform==TargetPlatform.iOS?CupertinoPageRoute<void>(builder:(_)=>const PrivatePlannerPage()):MaterialPageRoute<void>(builder:(_)=>const PrivatePlannerPage()));}
   Widget welcome()=>SafeArea(top:false,child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(24),children:[
     const Icon(CupertinoIcons.shield_lefthalf_fill,size:58,color:teal),space(20),
-    heading('Plan your dental costs','Understand hypothetical benefits, compare costs, and organize a fictional workspace.'),
+    heading('Plan your dental costs','Estimate your share of dental expenses privately, or explore a sample household.'),
     card(Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       titleRow('Choose your starting point'),space(12),
-      FilledButton(onPressed:()=>startWorkspace(true),child:const Text('Explore sample workspace')),
+      FilledButton(onPressed:openPrivatePlanner,child:const Text('Plan privately')),
+      space(10),OutlinedButton(onPressed:()=>startWorkspace(true),child:const Text('Explore sample workspace')),
       space(10),OutlinedButton(onPressed:()=>startWorkspace(false),child:const Text('Start a blank workspace')),
-    ])),space(),notice('Privacy first','No account or connection to your insurer. Use fictional amounts and aliases only. This is not medical advice.'),
+    ])),space(),notice('Privacy first','No account or insurer connection. Private planning numbers are not saved. Use invented details in the sample workspace.'),
     space(),TextButton(onPressed:openPrivacyPolicy,child:const Text('Privacy policy')),
   ]))));
   Future<void> openPrivacyPolicy()async{try{if(!await launchUrl(Uri.parse(privacyPolicyUrl),mode:LaunchMode.externalApplication)&&mounted)snack('Could not open the privacy policy.');}catch(_){if(mounted)snack('Could not open the privacy policy.');}}
@@ -166,6 +168,7 @@ class _HomeState extends State<Home>{
       if(upcoming!=null&&(daysUntil(upcoming.renewal)??100)<=45)...[notice('${upcoming.member}’s plan renews soon','Renewal date: ${prettyDate(upcoming.renewal)}. Confirm balances before booking.'),space()],
       Row(children:[Expanded(child:FilledButton.icon(onPressed:()=>navigate(2),icon:const Icon(Icons.calculate_outlined),label:const Text('Estimate cost'))),const SizedBox(width:10),
         Expanded(child:OutlinedButton.icon(onPressed:()=>editExpense(),icon:const Icon(Icons.add),label:const Text('Add expense')))]),space(),
+      OutlinedButton.icon(onPressed:openPrivatePlanner,icon:const Icon(Icons.calculate_outlined),label:const Text('Plan privately')),space(),
       card(Column(children:[titleRow('Household coverage',sub:'Annual benefit by member',action:TextButton(onPressed:()=>navigate(1),child:const Text('Manage'))),
         if(data.plans.isEmpty)empty('No benefit plans','Add a sample plan to get started.') else for(int i=0;i<data.plans.length;i++)...[
           if(i>0)const Divider(height:1,color:line),planLine(data.plans[i],i)]])),space(),
@@ -229,6 +232,7 @@ class _HomeState extends State<Home>{
   List<Widget> more()=>switch(morePage){
     'appointments'=>appointments(),'quotes'=>quotes(),'resources'=>resources(),'settings'=>settings(),'privacy'=>privacy(),'about'=>about(),
     _=>[heading('More','Keep the rest of your dental planning organized.'),card(Column(children:[
+      ListTile(leading:const Icon(Icons.lock_outline,color:teal),title:const Text('Private planner',style:TextStyle(fontWeight:FontWeight.w700)),subtitle:const Text('Temporary numeric-only estimates'),trailing:const Icon(Icons.chevron_right,color:muted),onTap:openPrivatePlanner),const Divider(height:1,color:line),
       menuRow(Icons.calendar_month_outlined,'Appointments','Manage planned and completed visits','appointments'),const Divider(height:1,color:line),
       menuRow(Icons.compare_arrows,'Compare quotes','Compare itemized sample costs','quotes'),const Divider(height:1,color:line),
       menuRow(Icons.health_and_safety_outlined,'Affordability resources','Official Canadian dental plan resources','resources'),const Divider(height:1,color:line),
@@ -254,8 +258,8 @@ class _HomeState extends State<Home>{
     card(Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[titleRow('Your workspace'),space(),OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(data.toJson())));if(mounted)snack('Sample JSON copied to clipboard.');},icon:const Icon(Icons.copy),label:const Text('Copy demo JSON')),space(8),
       OutlinedButton(onPressed:()async{if(await confirm('Reset demo?','Replace the current sample entries with the original fictional records.') && mounted)update((){data=Workspace.demo();selectedPlan='p1';expenseFilter='all';rate.text='80';},'Demo restored.');},child:const Text('Reset demo data')),
       space(8),TextButton(onPressed:()async{if(await confirm('Clear sample records?','All records in this local workspace will be removed.') && mounted)update((){data=Workspace.empty();selectedPlan='none';expenseFilter='all';rate.text='0';},'Workspace cleared.');},child:const Text('Clear all sample data',style:TextStyle(color:Colors.redAccent)))]))];
-  List<Widget> privacy()=>[heading('Privacy & data','Your choices and how this prototype handles information.'),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('On-device only'),space(8),const Text('No DentaWise account, analytics, ads or backend. Fictional entries stay in app preferences or browser local storage. Web hosting can process technical request information; device, browser and clipboard settings apply. Do not enter real health details or policy identifiers.'),space(14),titleRow('Your controls'),space(8),const Text('Clear sample data in Settings to remove workspace entries. You can also uninstall the mobile app or clear this website’s browser data. Copying JSON uses the system clipboard. External links open in your browser.'),space(12),OutlinedButton(onPressed:openPrivacyPolicy,child:const Text('Open privacy policy')),TextButton(onPressed:()=>navigate(4,destination:'settings'),child:const Text('Manage local data'))]))];
-  List<Widget> about()=>[heading('About DentaWise','Research-led dental benefits planning prototype.'),Row(children:[Expanded(child:smallStat('Interviews','5',Icons.groups_outlined)),const SizedBox(width:10),Expanded(child:smallStat('Cost barrier','4/5',Icons.trending_up))]),space(),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('Research insight'),space(8),const Text('Three of three insured interview participants reported postponing care after their coverage ran out. The five interviews are exploratory, not representative of Canada.'),space(14),titleRow('Scope of this MVP'),space(8),const Text('• Transparent rule-based estimates, not a connected AI model.\n• No live insurance integration or coordination of benefits.\n• No automatic reminders or medical advice.\n• Fictional local data only; no shared web/mobile account or secure healthcare backend.',style:TextStyle(height:1.65,color:muted))])),space(),notice('Next validation','Try sample cases, then run usability sessions and verify calculation assumptions against real plan documents before developing secure integrations.')];
+  List<Widget> privacy()=>[heading('Privacy & data','Your choices and how this prototype handles information.'),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('On-device only'),space(8),const Text('No DentaWise account, analytics, ads or backend. Private planner numbers stay in memory while the planner is open and are not saved or copied to the sample workspace. Fictional entries stay in app preferences or browser local storage. Web hosting can process technical request information; device, browser and clipboard settings apply. Do not enter real health details or policy identifiers.'),space(14),titleRow('Your controls'),space(8),const Text('Clear sample data in Settings to remove workspace entries. You can also uninstall the mobile app or clear this website’s browser data. Copying JSON uses the system clipboard. External links open in your browser.'),space(12),OutlinedButton(onPressed:openPrivacyPolicy,child:const Text('Open privacy policy')),TextButton(onPressed:()=>navigate(4,destination:'settings'),child:const Text('Manage local data'))]))];
+  List<Widget> about()=>[heading('About DentaWise','Research-led dental benefits planning prototype.'),Row(children:[Expanded(child:smallStat('Interviews','5',Icons.groups_outlined)),const SizedBox(width:10),Expanded(child:smallStat('Cost barrier','4/5',Icons.trending_up))]),space(),card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow('Research insight'),space(8),const Text('Three of three insured interview participants reported postponing care after their coverage ran out. The five interviews are exploratory, not representative of Canada.'),space(14),titleRow('Scope of this MVP'),space(8),const Text('• Transparent rule-based estimates, not a connected AI model.\n• No live insurance integration or coordination of benefits.\n• No automatic reminders or medical advice.\n• Private numeric planning is temporary and separate from saved fictional records; no shared web/mobile account or secure healthcare backend.',style:TextStyle(height:1.65,color:muted))])),space(),notice('Next validation','Try sample cases, then run usability sessions and verify calculation assumptions against real plan documents before developing secure integrations.')];
 
   Future<bool> confirm(String title,String msg)async=>Theme.of(context).platform==TargetPlatform.iOS?(await showCupertinoDialog<bool>(context:context,builder:(c)=>CupertinoAlertDialog(title:Text(title),content:Text(msg),actions:[CupertinoDialogAction(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),CupertinoDialogAction(isDestructiveAction:true,onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]))??false):await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:Text(msg),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]))??false;
   void putAppointment(Appointment a){data.appointments.removeWhere((x)=>x.id==a.id);data.appointments.add(a);}
@@ -307,6 +311,89 @@ class _HomeState extends State<Home>{
     update((){data.quotes.removeWhere((x)=>x.id==q.id);data.quotes.add(q);},'Quote saved.');
   }
   Future<Map<String,String>?> showForm(DemoForm form)=>showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,useSafeArea:true,showDragHandle:true,builder:(_)=>form);
+}
+
+
+/// Temporary numeric-only planning. Nothing entered on this route is sent to
+/// WorkspaceStorage, exported, logged, or copied to the sample workspace.
+class _Scenario {
+  final quote=TextEditingController(), eligible=TextEditingController(),
+    maximum=TextEditingController(), used=TextEditingController(),
+    rate=TextEditingController(), deductible=TextEditingController();
+  bool insured=true;
+  Iterable<TextEditingController> get fields=>[quote,eligible,maximum,used,rate,deductible];
+  bool get complete=>validMoney(quote.text)&&(!insured||
+    [eligible,maximum,used,rate,deductible].every((c)=>validMoney(c.text))&&
+    parsed(eligible.text)<=parsed(quote.text)&&parsed(used.text)<=parsed(maximum.text)&&parsed(rate.text)<=100);
+  double get available=>insured?cents(parsed(maximum.text)-parsed(used.text)):0;
+  Estimate? get estimate=>!complete?null:Estimate.calculate(quote:parsed(quote.text),
+    eligible:insured?parsed(eligible.text):0,rate:insured?parsed(rate.text):0,
+    deductible:insured?parsed(deductible.text):0,balance:available);
+  void clear(){for(final f in fields){f.clear();}insured=true;}
+  void dispose(){for(final f in fields){f.dispose();}}
+}
+
+class PrivatePlannerPage extends StatefulWidget {
+  const PrivatePlannerPage({super.key});
+  @override State<PrivatePlannerPage> createState()=>_PrivatePlannerPageState();
+}
+class _PrivatePlannerPageState extends State<PrivatePlannerPage> {
+  final scenarios=[_Scenario(),_Scenario()];
+  int selected=0;
+  @override void dispose(){for(final s in scenarios){s.dispose();}super.dispose();}
+  Widget block(Widget child,{Color color=Colors.white})=>Container(
+    width:double.infinity,padding:const EdgeInsets.all(18),
+    decoration:BoxDecoration(color:color,borderRadius:BorderRadius.circular(20),border:Border.all(color:color==Colors.white?line:color)),child:child);
+  Widget field(TextEditingController c,String label,{String? helper})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(
+    key:ObjectKey(c),controller:c,keyboardType:const TextInputType.numberWithOptions(decimal:true),autocorrect:false,enableSuggestions:false,
+    decoration:InputDecoration(labelText:label,helperText:helper,helperMaxLines:3),onChanged:(_)=>setState((){})));
+  Widget resultLine(String label,double value)=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(
+    crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:Text(label,style:const TextStyle(color:Color(0xFFC5E3DE)))),const SizedBox(width:12),
+    Flexible(child:Text(money(value),textAlign:TextAlign.right,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)))]));
+  @override Widget build(BuildContext context){
+    final s=scenarios[selected], e=s.estimate, a=scenarios[0].estimate, b=scenarios[1].estimate;
+    return Scaffold(appBar:AppBar(title:const Text('Private planner')),body:SafeArea(top:false,child:Center(
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:680),child:ListView(padding:const EdgeInsets.fromLTRB(18,12,18,28),children:[
+        Text('Plan before you book',style:Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height:8),const Text('Estimate dental costs in CAD using your own confirmed numbers. No account, names, policy IDs or medical records.',style:TextStyle(color:muted,height:1.4)),
+        const SizedBox(height:14),block(const Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(Icons.lock_outline,color:teal),SizedBox(width:10),Expanded(child:Text('Numbers are temporary and discarded when you leave this planner. They are not saved to the app or sent to DentaWise.',style:TextStyle(color:dark,height:1.4)))]),color:pale),
+        const SizedBox(height:16),
+        Text('Compare independent scenarios',style:Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height:6),const Text('Try two written quotes or benefit assumptions. Do not combine two insurer payments.',style:TextStyle(color:muted)),
+        const SizedBox(height:12),
+        Row(children:[for(int i=0;i<2;i++)...[
+          if(i>0)const SizedBox(width:10),
+          Expanded(child:selected==i?FilledButton(onPressed:()=>setState(()=>selected=i),child:Text('Scenario ${i==0?'A':'B'}')):OutlinedButton(onPressed:()=>setState(()=>selected=i),child:Text('Scenario ${i==0?'A':'B'}'))),
+        ]]),
+        const SizedBox(height:14),block(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Use insurance assumptions'),value:s.insured,onChanged:(v)=>setState(()=>s.insured=v)),
+          field(s.quote,'Quote (CAD)',helper:'Total written price.'),
+          if(s.insured)...[
+            field(s.eligible,'Eligible fee (CAD)',helper:'Ask your insurer which portion is eligible.'),
+            field(s.maximum,'Annual benefit maximum (CAD)'),
+            field(s.used,'Benefits already used (CAD)',helper:'Use the amount for your insurer’s current benefit period.'),
+            field(s.rate,'Coverage rate (%)'),
+            field(s.deductible,'Remaining deductible (CAD)'),
+          ],
+          if(e==null)const Text('Enter valid amounts (up to 2 decimal places), eligible fee no greater than quote, used benefits no greater than the maximum, and a rate from 0–100%.',style:TextStyle(color:muted,fontSize:13,height:1.4)),
+          if(s.insured&&validMoney(s.maximum.text)&&validMoney(s.used.text)&&parsed(s.used.text)<=parsed(s.maximum.text))
+            Text('Available before treatment: ${money(s.available)}',style:const TextStyle(color:teal,fontWeight:FontWeight.w700)),
+        ])),const SizedBox(height:14),
+        if(e!=null)...[block(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Estimated out-of-pocket',style:TextStyle(color:Color(0xFFC5E3DE),fontWeight:FontWeight.w700,fontSize:16)),
+          const SizedBox(height:8),FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(e.outOfPocket),style:const TextStyle(color:Colors.white,fontSize:42,fontWeight:FontWeight.w800))),
+          resultLine('Estimated insurer payment',e.paid),resultLine('Estimated remaining benefits',e.remaining),
+          if(e.limited)const Text('The entered remaining balance limits the estimated payment.',style:TextStyle(color:Color(0xFFC5E3DE),fontSize:13)),
+        ]),color:dark),const SizedBox(height:14)],
+        if(a!=null&&b!=null)...[block(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Scenario comparison',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:8),
+          Text('Scenario A · ${money(a.outOfPocket)}'),Text('Scenario B · ${money(b.outOfPocket)}'),
+          const SizedBox(height:6),Text('Difference · ${money((a.outOfPocket-b.outOfPocket).abs())}',style:const TextStyle(color:teal,fontWeight:FontWeight.w700)),
+          const SizedBox(height:6),const Text('Compare the same service and confirm inclusion, exclusions and fees. These estimates are independent, not combined.'),
+        ])),const SizedBox(height:14)],
+        block(const Text('Planning estimate only. Confirm eligible fees, benefit period, deductible, exclusions, limits and preauthorization with your insurer. Do not delay necessary care based solely on an estimate.',style:TextStyle(color:muted,height:1.5))),
+        const SizedBox(height:14),OutlinedButton.icon(onPressed:(){setState((){for(final x in scenarios){x.clear();}selected=0;});},icon:const Icon(Icons.delete_outline),label:const Text('Clear both scenarios')),
+      ])))));}
 }
 
 class FieldSpec{

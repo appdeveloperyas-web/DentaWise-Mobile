@@ -23,3 +23,7 @@ Review references: [Apple App Review](https://developer.apple.com/app-store/revi
 
 ## Distribution decision (2026-12-28, later)
 Product lead explicitly selected **TestFlight beta only** (fictional data) rather than making the present prototype a public offline utility. Support/feedback email is not yet available and will be supplied later. Keep the current app scope unchanged; no paid enrollment, signing, account credentials, external distribution, public App Store submission, real user entries or insurance connection authorized. Prepare the beta metadata, [handoff and next steps](11-testflight-handoff.md), verify the public prototype help/privacy pages and pursue organic voluntary testers after Apple review/approval. A future public launch requires a new product decision.
+
+
+## Updated decision — 2026-12-29
+The product lead approved a genuinely useful offline numeric-only planning mode in addition to the fictional workspace. Implemented in a separate temporary route: two independent scenarios for written quote, eligible fee, confirmed annual limit, used benefits, rate and deductible, or no insurance. No personal identifiers, clinical details, insurance accounts, backend, paid integrations or persisted private planning data. Sample ledger remains fictional. Leaving the private planner discards both scenarios. This supersedes the prior fictional-only scope for numeric estimates only; signing, publication, real insurance/user records, and fees still require separate decisions. Validate with non-identifying fictional tasks first.

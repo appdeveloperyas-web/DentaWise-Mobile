@@ -92,6 +92,39 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
 
+  testWidgets('Private planning compares two independent estimates without storing data', (tester) async {
+    final storage=MemoryStorage();
+    await launch(tester,storage,size:const Size(600,1400),chooseSample:false);
+    await tester.tap(find.text('Plan privately'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private planner'),findsOneWidget);
+    await fill(tester,'Quote (CAD)','1000');
+    await fill(tester,'Eligible fee (CAD)','800');
+    await fill(tester,'Annual benefit maximum (CAD)','2000');
+    await fill(tester,'Benefits already used (CAD)','740');
+    await fill(tester,'Coverage rate (%)','80');
+    await fill(tester,'Remaining deductible (CAD)','50');
+    await tester.scrollUntilVisible(find.text('Estimated out-of-pocket'),180,scrollable:find.byType(Scrollable).first);
+    expect(find.text(r'$400.00'),findsOneWidget);
+    await tester.ensureVisible(find.text('Scenario B'));
+    await tester.tap(find.text('Scenario B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    await fill(tester,'Quote (CAD)','500');
+    await tester.scrollUntilVisible(find.text('Scenario comparison'),180,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Scenario A · \$400.00'),findsOneWidget);
+    expect(find.text('Scenario B · \$500.00'),findsOneWidget);
+    expect(storage.value,isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Plan privately'));
+    await tester.tap(find.text('Plan privately'));
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated out-of-pocket'),findsNothing);
+    expect(storage.value,isNull);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('First launch offers a blank workspace that persists', (tester) async {
     final storage = MemoryStorage();
     await launch(tester, storage, chooseSample: false);
