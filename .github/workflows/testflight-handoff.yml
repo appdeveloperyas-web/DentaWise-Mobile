@@ -1,0 +1,35 @@
+name: DentaWise TestFlight handoff
+on:
+  push:
+    branches: [mobile-build-validation]
+    paths:
+      - 'product/11-testflight-handoff.md'
+      - '.github/workflows/testflight-handoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Package documents and original icon
+        run: |
+          set -euo pipefail
+          mkdir -p handoff/metadata
+          cp product/11-testflight-handoff.md handoff/READ-ME-FIRST.md
+          cp release-assets/01-listing-en-CA.md release-assets/02-submit-runbook.md product/10-launch-and-growth.md product/07-usability-kit.md handoff/metadata/
+          cp DentaWise_Mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png handoff/AppIcon-1024.png
+          python3 - <<'PY'
+          import struct, pathlib
+          p=pathlib.Path('handoff/AppIcon-1024.png').read_bytes()
+          assert p[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',p[16:24])==(1024,1024)
+          assert pathlib.Path('handoff/READ-ME-FIRST.md').stat().st_size > 1000
+          PY
+          git rev-parse HEAD > handoff/source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DentaWise-TestFlight-Handoff
+          path: handoff/
+          if-no-files-found: error
