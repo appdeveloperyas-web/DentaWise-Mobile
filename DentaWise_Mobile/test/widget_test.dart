@@ -160,7 +160,10 @@ void main() {
     await tab(tester,'Estimate');
     await tester.scrollUntilVisible(find.text('Confirm the benefit period'),220,scrollable:find.byType(Scrollable).first);
     expect(find.text('Estimated out-of-pocket'),findsNothing);
-    expect(find.text('Review benefit plan'),findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Review benefit plan'),180,scrollable:find.byType(Scrollable).first);
+    await tester.tap(find.text('Review benefit plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('My benefits'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   test('decimal numeric input rejects malformed or overly precise values', () {
