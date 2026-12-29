@@ -1,0 +1,69 @@
+name: DentaWise web preview
+on:
+  push:
+    branches: [mobile-build-validation]
+    paths:
+      - 'web-preview/**'
+      - 'DentaWise_Mobile/lib/**'
+      - 'DentaWise_Mobile/pubspec.yaml'
+      - 'DentaWise_Mobile/pubspec.lock'
+      - 'DentaWise_Mobile/test/**'
+      - '.github/workflows/web-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dentawise-web-preview
+  cancel-in-progress: true
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+      - name: Resolve locked dependencies
+        working-directory: DentaWise_Mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Static analysis
+        working-directory: DentaWise_Mobile
+        run: flutter analyze
+      - name: Automated tests
+        working-directory: DentaWise_Mobile
+        run: flutter test --reporter expanded
+      - name: Browser tests
+        working-directory: DentaWise_Mobile
+        run: flutter test --platform chrome --reporter expanded
+      - name: Build release web preview from Flutter source
+        run: bash web-preview/build.sh /DentaWise-Mobile/
+      - name: Upload browser preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: DentaWise-Web-Preview
+          path: DentaWise_Mobile/build/web/
+          if-no-files-found: error
+          include-hidden-files: true
+      - name: Package GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: DentaWise_Mobile/build/web
+  deploy-preview:
+    if: github.ref == 'refs/heads/mobile-build-validation'
+    needs: build-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the tested static preview
+        id: deployment
+        uses: actions/deploy-pages@v4
