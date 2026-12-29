@@ -52,16 +52,25 @@ String prettyDate(String value) {
 }
 
 class Plan {
-  final String id, member, provider, renewal;
+  final String id, member, provider, renewal, periodStart;
   final double maximum, startingUsed, rate;
   const Plan({required this.id, required this.member, required this.provider, required this.renewal,
-    required this.maximum, required this.startingUsed, required this.rate});
+    required this.maximum, required this.startingUsed, required this.rate, this.periodStart = ''});
   factory Plan.fromJson(Map<String,dynamic> j) => Plan(id:string(j['id']), member:string(j['member']),
     provider:string(j['provider']),renewal:string(j['renewal']),maximum:number(j['maximum']),
-    startingUsed:number(j['startingUsed']),rate:number(j['rate']));
+    startingUsed:number(j['startingUsed']),rate:number(j['rate']),periodStart:string(j['periodStart']));
   Map<String,dynamic> toJson()=>{'id':id,'member':member,'provider':provider,'renewal':renewal,
-    'maximum':maximum,'startingUsed':startingUsed,'rate':rate};
-  double used(List<Expense> expenses) => cents(startingUsed + expenses.where((e)=>e.planId==id).fold<double>(0,(a,e)=>a+e.paid));
+    'maximum':maximum,'startingUsed':startingUsed,'rate':rate,'periodStart':periodStart};
+  // Renewal is the first day of the next benefit period. Older saved plans
+  // without a start date retain their recorded history until renewal.
+  bool includesDate(String value) {
+    final date = parseDateKey(value), end = parseDateKey(renewal);
+    final start = periodStart.isEmpty ? null : parseDateKey(periodStart);
+    if (date == null || end == null || (periodStart.isNotEmpty && start == null)) return false;
+    return date.isBefore(end) && (start == null || !date.isBefore(start));
+  }
+  bool currentOn(DateTime now) => includesDate(dateKey(now));
+  double used(List<Expense> expenses) => cents(startingUsed + expenses.where((e)=>e.planId==id && includesDate(e.date)).fold<double>(0,(a,e)=>a+e.paid));
   double left(List<Expense> expenses) => cents(math.max(0,maximum-used(expenses)));
 }
 
@@ -100,8 +109,8 @@ class Workspace {
     final today=now??DateTime.now();
     String at(int offset)=>dateKey(today.add(Duration(days:offset)));
     return Workspace(plans:[
-      Plan(id:'p1',member:'Alex Morgan',provider:'Sample employer plan',maximum:2000,startingUsed:260,rate:80,renewal:at(36)),
-      Plan(id:'p2',member:'Jordan Morgan',provider:'Sample partner plan',maximum:1500,startingUsed:350,rate:70,renewal:at(90)),
+      Plan(id:'p1',member:'Alex Morgan',provider:'Sample employer plan',maximum:2000,startingUsed:260,rate:80,renewal:at(36),periodStart:at(-90)),
+      Plan(id:'p2',member:'Jordan Morgan',provider:'Sample partner plan',maximum:1500,startingUsed:350,rate:70,renewal:at(90),periodStart:at(-90)),
     ],expenses:[
       Expense(id:'e1',planId:'p1',service:'Dental cleaning',date:at(-28),invoice:180,paid:144),
       Expense(id:'e2',planId:'p1',service:'Dental filling',date:at(-12),invoice:420,paid:336),

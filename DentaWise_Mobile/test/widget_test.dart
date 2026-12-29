@@ -136,6 +136,42 @@ void main() {
     }
   });
 
+  testWidgets('Manual sample estimate works without a saved plan', (tester) async {
+    final storage=MemoryStorage()..value=jsonEncode(Workspace.empty().toJson());
+    await launch(tester,storage);
+    await tab(tester,'Estimate');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manual sample balance').last);
+    await tester.pumpAndSettle();
+    await fill(tester,'Quoted cost (CAD)','1000');
+    await fill(tester,'Eligible fee (CAD)','1000');
+    await fill(tester,'Manual sample balance (CAD)','300');
+    await tester.scrollUntilVisible(find.text('Estimated out-of-pocket'),220,scrollable:find.byType(Scrollable).first);
+    expect(find.text(r'$700.00'),findsOneWidget);
+    expect(storage.workspace.plans,isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Estimator blocks expired recorded balances', (tester) async {
+    final storage=MemoryStorage();
+    final workspace=Workspace.demo(now:DateTime(2020,1,1));
+    storage.value=jsonEncode(workspace.toJson());
+    await launch(tester,storage);
+    await tab(tester,'Estimate');
+    await tester.scrollUntilVisible(find.text('Confirm the benefit period'),220,scrollable:find.byType(Scrollable).first);
+    expect(find.text('Estimated out-of-pocket'),findsNothing);
+    expect(find.text('Review benefit plan'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  test('decimal numeric input rejects malformed or overly precise values', () {
+    for(final value in ['1e3','1,00','0.001','NaN','-1']) {
+      expect(validMoney(value),isFalse);
+    }
+    expect(validMoney('1,000.50'),isTrue);
+    expect(parsed('1,000.50'),1000.5);
+    expect(displayRate(79.5),'79.5');
+    expect(displayRate(80),'80');
+  });
   testWidgets('Estimator updates the visible payment and out-of-pocket amount', (tester) async {
     await launch(tester, MemoryStorage());
     await tab(tester, 'Estimate');
@@ -176,7 +212,7 @@ void main() {
   testWidgets('Stored fictional workspace survives a fresh app launch', (tester) async {
     final storage = MemoryStorage();
     final workspace = Workspace.demo();
-    workspace.expenses.add(const Expense(id: 'test', planId: 'p1', service: 'Fictional cleaning', date: '2026-12-28', invoice: 100, paid: 80));
+    workspace.expenses.add(Expense(id: 'test', planId: 'p1', service: 'Fictional cleaning', date: dateKey(DateTime.now()), invoice: 100, paid: 80));
     storage.value = jsonEncode(workspace.toJson());
     await launch(tester, storage);
     expect(find.text(r'$2,225.00'), findsOneWidget);

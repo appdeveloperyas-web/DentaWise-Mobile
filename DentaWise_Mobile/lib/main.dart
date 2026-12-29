@@ -9,12 +9,13 @@ import 'core.dart';
 const ink=Color(0xFF17333A), teal=Color(0xFF087E78), dark=Color(0xFF103C40),
   bg=Color(0xFFF4F8F7), muted=Color(0xFF506B70), pale=Color(0xFFE6F4EF),
   line=Color(0xFFDCE8E5), amber=Color(0xFF805D2C);
-const privacyPolicyUrl='https://github.com/appdeveloperyas-web/DentaWise-Mobile/blob/mobile-build-validation/PRIVACY.md';
+const privacyPolicyUrl='https://appdeveloperyas-web.github.io/DentaWise-Mobile/privacy.html';
 const storageKey='dentawise_mobile_demo_v1';
 String newId()=>DateTime.now().microsecondsSinceEpoch.toString();
 String initials(String text)=>text.trim().split(RegExp(r'\s+')).where((x)=>x.isNotEmpty).take(2).map((x)=>x[0].toUpperCase()).join();
-double parsed(String s)=>double.tryParse(s.trim())??double.nan;
-bool validMoney(String s){final n=parsed(s);return n.isFinite&&n>=0&&n<=1000000;}
+double parsed(String s)=>double.tryParse(s.trim().replaceAll(',', ''))??double.nan;
+String displayRate(double value)=>value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+bool validMoney(String s){final n=parsed(s);return RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$').hasMatch(s.trim())&&n.isFinite&&n>=0&&n<=1000000;}
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const DentaWiseApp());}
 
 class DentaWiseApp extends StatelessWidget{
@@ -62,14 +63,14 @@ class _HomeState extends State<Home>{
   String? loadWarning;
   int page=0;
   String morePage='menu', selectedPlan='p1', expenseFilter='all';
-  final quote=TextEditingController(text:'450'),eligible=TextEditingController(text:'450'),rate=TextEditingController(text:'80'),deductible=TextEditingController(text:'0');
+  final quote=TextEditingController(text:'450'),eligible=TextEditingController(text:'450'),rate=TextEditingController(text:'80'),deductible=TextEditingController(text:'0'),manualBalance=TextEditingController(text:'1000');
   Future<void> saveQueue=Future.value();
   @override void initState(){super.initState();load();}
   Future<void> load()async{
     try{final raw=await storage.read();if(raw!=null){data=Workspace.fromJson(jsonDecode(raw) as Map<String,dynamic>);}else{needsWorkspace=true;}}
     catch(_){loadWarning='Saved sample data could not be read. Demo values are shown; stored data was not overwritten.';}
     if(!mounted)return;
-    setState((){loading=false;selectedPlan=data.plans.isEmpty?'none':data.plans.first.id;rate.text=data.plan(selectedPlan)?.rate.toStringAsFixed(0)??'0';});
+    setState((){loading=false;selectedPlan=data.plans.isEmpty?'none':data.plans.first.id;rate.text=data.plan(selectedPlan)==null?'0':displayRate(data.plan(selectedPlan)!.rate);});
   }
   void update(VoidCallback action,[String? message]){
     setState(action);
@@ -79,7 +80,7 @@ class _HomeState extends State<Home>{
   }
   void snack(String message){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),behavior:SnackBarBehavior.floating));}
   void navigate(int index,{String destination='menu'}){setState((){page=index;if(index==4)morePage=destination;});}
-  @override void dispose(){quote.dispose();eligible.dispose();rate.dispose();deductible.dispose();super.dispose();}
+  @override void dispose(){quote.dispose();eligible.dispose();rate.dispose();deductible.dispose();manualBalance.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final back=page==4&&morePage!='menu';
     final ios=Theme.of(context).platform==TargetPlatform.iOS;
@@ -143,7 +144,7 @@ class _HomeState extends State<Home>{
     Row(children:[Icon(icon,color:teal,size:17),const SizedBox(width:6),Expanded(child:Text(label,style:const TextStyle(color:muted,fontWeight:FontWeight.w600,fontSize:12)))]),
     const SizedBox(height:10),FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(value,style:const TextStyle(color:ink,fontSize:23,fontWeight:FontWeight.w800,letterSpacing:-.75)))]),padding:const EdgeInsets.all(14));
   Widget balanceCard(){final ratio=data.max==0?0.0:(data.used/data.max).clamp(0.0,1.0).toDouble();return card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFFBDE9DD)),const SizedBox(width:8),const Expanded(child:Text('Available household coverage',style:TextStyle(color:Color(0xFFC5E3DE),fontWeight:FontWeight.w600,fontSize:14))),Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(color:const Color(0xFF31595B),borderRadius:BorderRadius.circular(18)),child:const Text('CAD',style:TextStyle(color:Colors.white,fontSize:11)))]),
+    Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFFBDE9DD)),const SizedBox(width:8),Expanded(child:Text(data.plans.any((p)=>!p.currentOn(DateTime.now()))?'Recorded household coverage':'Available household coverage',style:const TextStyle(color:Color(0xFFC5E3DE),fontWeight:FontWeight.w600,fontSize:14))),Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(color:const Color(0xFF31595B),borderRadius:BorderRadius.circular(18)),child:const Text('CAD',style:TextStyle(color:Colors.white,fontSize:11)))]),
     const SizedBox(height:17),FittedBox(alignment:Alignment.centerLeft,fit:BoxFit.scaleDown,child:Text(money(data.left),style:const TextStyle(color:Colors.white,fontSize:43,fontWeight:FontWeight.w800,letterSpacing:-2))),
     const SizedBox(height:8),Text('${data.plans.length} plans · ${money(data.max)} annual maximum',style:const TextStyle(color:Color(0xFFBDE0DB),fontSize:13)),
     const SizedBox(height:21),ClipRRect(borderRadius:BorderRadius.circular(12),child:LinearProgressIndicator(value:ratio,minHeight:9,backgroundColor:const Color(0xFF416666),valueColor:const AlwaysStoppedAnimation(Color(0xFF69CDB4)))),
@@ -151,17 +152,17 @@ class _HomeState extends State<Home>{
   Widget planLine(Plan p,int index){final used=p.used(data.expenses),left=p.left(data.expenses);final percent=p.maximum<=0?0.0:(used/p.maximum).clamp(0.0,1.0).toDouble();return Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Column(children:[
     Row(children:[CircleAvatar(radius:20,backgroundColor:index.isEven?pale:const Color(0xFFECEBFA),foregroundColor:index.isEven?teal:const Color(0xFF6457A1),child:Text(initials(p.member),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800))),const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(p.member,style:const TextStyle(fontWeight:FontWeight.w700),overflow:TextOverflow.ellipsis),Text(p.provider,style:const TextStyle(color:muted,fontSize:12),overflow:TextOverflow.ellipsis)])),
-      const SizedBox(width:7),Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(money(left),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15,color:teal)),const Text('remaining',style:TextStyle(color:muted,fontSize:11))])]),
+      const SizedBox(width:7),Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(money(left),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15,color:teal)),Text(p.currentOn(DateTime.now())?'remaining':'recorded',style:const TextStyle(color:muted,fontSize:11))])]),
     const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(10),child:LinearProgressIndicator(value:percent,minHeight:8,backgroundColor:pale,valueColor:const AlwaysStoppedAnimation(teal))),
     const SizedBox(height:6),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Flexible(child:Text('${money(used)} used',style:const TextStyle(color:muted,fontSize:12))),const SizedBox(width:8),Flexible(child:Text('of ${money(p.maximum)}',textAlign:TextAlign.end,style:const TextStyle(color:muted,fontSize:12)))])
   ]));}
   List<Widget> dashboard(){
     final renewals=data.plans.where((p)=>(daysUntil(p.renewal)??-1)>=0).toList()..sort((a,b)=>a.renewal.compareTo(b.renewal));
-    final upcoming=renewals.isNotEmpty?renewals.first:null, overdue=data.plans.any((p)=>(daysUntil(p.renewal)??0)<0);
+    final upcoming=renewals.isNotEmpty?renewals.first:null, overdue=data.plans.any((p)=>!p.currentOn(DateTime.now()));
     final recent=data.expenses.toList()..sort((a,b)=>b.date.compareTo(a.date));
     return [heading('Your dental benefits','Understand your coverage before you book.'),balanceCard(),space(),
       Row(children:[Expanded(child:smallStat('Benefits used',money(data.used),Icons.trending_up)),const SizedBox(width:11),Expanded(child:smallStat('Next renewal',upcoming==null?'Not set':'${daysUntil(upcoming.renewal)} days',Icons.event_available_outlined))]),space(),
-      if(overdue)...[notice('Review expired renewal dates','A plan has a past renewal date. Confirm current benefit amounts with your insurer.',warning:true),space()],
+      if(overdue)...[notice('Review benefit periods','Recorded totals may include periods that are not current. Confirm dates and starting usage before estimating.',warning:true),space()],
       if(upcoming!=null&&(daysUntil(upcoming.renewal)??100)<=45)...[notice('${upcoming.member}’s plan renews soon','Renewal date: ${prettyDate(upcoming.renewal)}. Confirm balances before booking.'),space()],
       Row(children:[Expanded(child:FilledButton.icon(onPressed:()=>navigate(2),icon:const Icon(Icons.calculate_outlined),label:const Text('Estimate cost'))),const SizedBox(width:10),
         Expanded(child:OutlinedButton.icon(onPressed:()=>editExpense(),icon:const Icon(Icons.add),label:const Text('Add expense')))]),space(),
@@ -178,29 +179,33 @@ class _HomeState extends State<Home>{
   Widget detail(String label,String value,{Color labelColor=muted,Color valueColor=ink})=>Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:Text(label,style:TextStyle(color:labelColor,fontSize:13))),const SizedBox(width:8),Flexible(child:Text(value,textAlign:TextAlign.right,style:TextStyle(fontWeight:FontWeight.w700,color:valueColor,fontSize:13)))]));
   List<Widget> plans()=>[heading('My benefits','Manage independent plans for your household.'),FilledButton.icon(onPressed:()=>editPlan(),icon:const Icon(Icons.add),label:const Text('Add benefit plan')),space(),
     if(data.plans.isEmpty)card(empty('No plans added','Enter a fictional plan to track coverage.')) else for(int i=0;i<data.plans.length;i++)...[card(Column(children:[
-      planLine(data.plans[i],i),const Divider(color:line),detail('Annual renewal',prettyDate(data.plans[i].renewal)),detail('Estimated default rate','${data.plans[i].rate.toStringAsFixed(0)}%'),
+      planLine(data.plans[i],i),const Divider(color:line),detail('Benefit period start',prettyDate(data.plans[i].periodStart)),detail('Next renewal',prettyDate(data.plans[i].renewal)),detail('Estimated default rate','${displayRate(data.plans[i].rate)}%'),
       detail('Starting usage',money(data.plans[i].startingUsed)),detail('Logged reimbursements',money(data.plans[i].used(data.expenses)-data.plans[i].startingUsed)),
-      if((daysUntil(data.plans[i].renewal)??0)<0)notice('Renewal date passed','Confirm the plan balance before relying on estimates.',warning:true),
+      if(!data.plans[i].currentOn(DateTime.now()))notice('Benefit period is not current','Confirm the plan dates and usage. Estimates are paused for this plan.',warning:true),
+      if((daysUntil(data.plans[i].renewal)??1)<=0)TextButton(onPressed:()=>editPlan(data.plans[i],true),child:const Text('Start new benefit period')),
       space(9),Row(children:[Expanded(child:OutlinedButton.icon(onPressed:()=>editPlan(data.plans[i]),icon:const Icon(Icons.edit_outlined,size:18),label:const Text('Edit'))),const SizedBox(width:10),IconButton(onPressed:()=>removePlan(data.plans[i]),icon:const Icon(Icons.delete_outline,color:Colors.redAccent),tooltip:'Remove plan')])])),space()],
     const Text('This MVP tracks plans independently and does not coordinate two insurance plans. Starting usage must exclude expenses recorded here.',style:TextStyle(color:muted,fontSize:13))];
   List<Widget> estimator(){
-    if(selectedPlan!='none'&&data.plan(selectedPlan)==null)selectedPlan='none';
-    final p=data.plan(selectedPlan),valid=validMoney(quote.text)&&validMoney(eligible.text)&&(p==null||(validMoney(rate.text)&&parsed(rate.text)<=100&&validMoney(deductible.text)));
-    final result=valid?Estimate.calculate(quote:parsed(quote.text),eligible:parsed(eligible.text),rate:p==null?0:parsed(rate.text),deductible:p==null?0:parsed(deductible.text),balance:p?.left(data.expenses)??0):null;
+    if(selectedPlan!='none'&&selectedPlan!='manual'&&data.plan(selectedPlan)==null)selectedPlan='none';
+    final p=data.plan(selectedPlan),manual=selectedPlan=='manual';
+    final covered=p!=null||manual;
+    final valid=validMoney(quote.text)&&validMoney(eligible.text)&&(!covered||(validMoney(rate.text)&&parsed(rate.text)<=100&&validMoney(deductible.text)))&&(!manual||validMoney(manualBalance.text));
+    final current=p==null||p.currentOn(DateTime.now());
+    final result=valid&&current?Estimate.calculate(quote:parsed(quote.text),eligible:parsed(eligible.text),rate:covered?parsed(rate.text):0,deductible:covered?parsed(deductible.text):0,balance:manual?parsed(manualBalance.text):(p?.left(data.expenses)??0)):null;
     return [heading('Cost estimator','Model what you may pay before a dental visit.'),
       card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         titleRow('Enter a written quote',sub:'Use sample costs and plan assumptions.'),space(),
-        DropdownButtonFormField<String>(key:ValueKey(selectedPlan),initialValue:selectedPlan,isExpanded:true,decoration:const InputDecoration(labelText:'Benefit plan'),items:[const DropdownMenuItem(value:'none',child:Text('No coverage')),for(final p in data.plans)DropdownMenuItem(value:p.id,child:Text(p.member,overflow:TextOverflow.ellipsis))],onChanged:(v)=>setState((){selectedPlan=v??'none';rate.text=data.plan(selectedPlan)?.rate.toStringAsFixed(0)??'0';deductible.text='0';})),space(),
+        DropdownButtonFormField<String>(key:ValueKey(selectedPlan),initialValue:selectedPlan,isExpanded:true,decoration:const InputDecoration(labelText:'Benefit plan'),items:[const DropdownMenuItem(value:'none',child:Text('No coverage')),const DropdownMenuItem(value:'manual',child:Text('Manual sample balance')),for(final p in data.plans)DropdownMenuItem(value:p.id,child:Text(p.member,overflow:TextOverflow.ellipsis))],onChanged:(v)=>setState((){selectedPlan=v??'none';rate.text=selectedPlan=='manual'?'80':(data.plan(selectedPlan)==null?'0':displayRate(data.plan(selectedPlan)!.rate));deductible.text='0';})),space(),
         numberInput(quote,'Quoted cost (CAD)'),space(12),numberInput(eligible,'Eligible fee (CAD)',helper:'Amount the plan considers eligible.'),space(12),
-        if(p!=null)...[numberInput(rate,'Coverage rate (%)'),space(12),numberInput(deductible,'Remaining deductible (CAD)')],if(!valid)const Padding(padding:EdgeInsets.only(top:12),child:Text('Enter non-negative amounts and a rate of 0–100%.',style:TextStyle(color:Colors.redAccent,fontSize:13))),
-      ])),space(),if(result!=null)card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        if(covered)...[numberInput(rate,'Coverage rate (%)'),space(12),numberInput(deductible,'Remaining deductible (CAD)')],if(manual)...[space(12),numberInput(manualBalance,'Manual sample balance (CAD)',helper:'Hypothetical remaining annual benefit.')],if(!valid)const Padding(padding:EdgeInsets.only(top:12),child:Text('Enter valid non-negative amounts (up to two decimal places) and a rate of 0–100%.',style:TextStyle(color:Colors.redAccent,fontSize:13))),
+      ])),space(),if(!current)...[notice('Confirm the benefit period','No estimate is calculated using an inactive benefit period. Update your sample plan dates or choose no coverage.',warning:true),TextButton(onPressed:()=>navigate(1),child:const Text('Review benefit plan')),space()],if(result!=null)card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Estimated out-of-pocket',style:TextStyle(color:Color(0xFFC5E3DE),fontSize:15,fontWeight:FontWeight.w700)),const SizedBox(height:9),
         FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(result.outOfPocket),style:const TextStyle(color:Colors.white,fontSize:42,letterSpacing:-2,fontWeight:FontWeight.w800))),
         Text('of ${money(result.quote)} quoted total',style:const TextStyle(color:Color(0xFFC5E3DE),fontSize:13)),space(18),
         ClipRRect(borderRadius:BorderRadius.circular(9),child:LinearProgressIndicator(value:result.quote==0?0:result.paid/result.quote,minHeight:10,backgroundColor:const Color(0xFF9DB9C0),valueColor:const AlwaysStoppedAnimation(Color(0xFF69CDB4)))),
         space(12),detail('Estimated insurer payment',money(result.paid),labelColor:const Color(0xFFC5E3DE),valueColor:Colors.white),
         detail('Eligible fee',money(result.eligible),labelColor:const Color(0xFFC5E3DE),valueColor:Colors.white),detail('Deductible applied',money(result.deductible),labelColor:const Color(0xFFC5E3DE),valueColor:Colors.white),detail('Estimated remaining benefits',money(result.remaining),labelColor:const Color(0xFFC5E3DE),valueColor:Colors.white),
-        const Divider(color:Color(0xFF52716F)),Text(p==null?'No insurance selected. This assumes you pay the full quote.':(daysUntil(p.renewal)??0)<0?'The entered renewal date has passed. Confirm the current balance.':result.limited?'Your recorded annual maximum limits the estimated payment.':'Based on the entered eligible fee, coverage rate, deductible and balance.',style:const TextStyle(color:Color(0xFFE1F1EC),fontSize:13)),
+        const Divider(color:Color(0xFF52716F)),Text(!covered?'No insurance selected. This assumes you pay the full quote.':result.limited?'The entered remaining balance limits the estimated payment.':'Based on the entered eligible fee, coverage rate, deductible and balance.',style:const TextStyle(color:Color(0xFFE1F1EC),fontSize:13)),
         const SizedBox(height:8),const Text('Not a reimbursement guarantee.',style:TextStyle(color:Color(0xFFC5E3DE),fontSize:12)),
       ]),color:dark),space(),notice('Check before treatment','Confirm the eligible fee, deductibles, exclusions, frequency limits and current balance with your insurer; consult your dental team before changing necessary care.'),
       space(),OutlinedButton.icon(onPressed:()=>navigate(4,destination:'quotes'),icon:const Icon(Icons.compare_arrows),label:const Text('Compare quotes'))];
@@ -243,7 +248,7 @@ class _HomeState extends State<Home>{
       titleRow(q.clinic,sub:q.service),space(12),Text(money(q.price),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w800,color:teal)),const Text('Quoted total · CAD',style:TextStyle(color:muted,fontSize:12)),if(q.notes.isNotEmpty)...[space(10),Text(q.notes,style:const TextStyle(color:muted,fontSize:13))],
       space(),FilledButton(onPressed:(){quote.text=q.price.toStringAsFixed(2);eligible.text=quote.text;navigate(2);},child:const Text('Estimate my cost')),Row(mainAxisAlignment:MainAxisAlignment.end,children:[TextButton(onPressed:()=>editQuote(q),child:const Text('Edit')),TextButton(onPressed:()=>removeQuote(q),child:const Text('Remove',style:TextStyle(color:Colors.redAccent)))])])),space()],
     notice('Compare like for like','Verify included procedures, additional fees, exclusions and clinical recommendations. The lowest quote may not be the right choice.')];
-  Widget resource(String title,String text,String url)=>card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow(title),space(8),Text(text,style:const TextStyle(color:muted,height:1.4)),space(12),SelectableText(url,style:const TextStyle(color:teal,fontSize:12)),space(10),OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:url));if(mounted)snack('Official link copied. Open it in your browser.');},icon:const Icon(Icons.copy,size:18),label:const Text('Copy official link'))]));
+  Widget resource(String title,String text,String url)=>card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[titleRow(title),space(8),Text(text,style:const TextStyle(color:muted,height:1.4)),space(12),SelectableText(url,style:const TextStyle(color:teal,fontSize:12)),space(10),FilledButton.icon(onPressed:()async{try{if(await launchUrl(Uri.parse(url),mode:LaunchMode.externalApplication))return;}catch(_){}if(mounted)snack('Could not open the link. Copy it below.');},icon:const Icon(Icons.open_in_new,size:18),label:const Text('Open official website')),space(8),OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:url));if(mounted)snack('Official link copied. Open it in your browser.');},icon:const Icon(Icons.copy,size:18),label:const Text('Copy official link'))]));
   List<Widget> resources()=>[heading('Resources','Explore trusted official information and ask your providers.'),resource('Canadian Dental Care Plan','Learn about the federal program directly from Canada.ca. DentaWise does not determine eligibility.','https://www.canada.ca/en/services/benefits/dental/dental-care-plan.html'),space(),resource('Eligibility criteria','Check current eligibility directly. Running out of a private plan does not automatically establish eligibility.','https://www.canada.ca/en/services/benefits/dental/dental-care-plan/qualify.html'),space(),notice('Talk to your insurer','Confirm current balance, eligible fees and preauthorization. Ask your dentist for a written itemized estimate.')];
   List<Widget> settings()=>[heading('Settings & demo data','Manage fictional data kept on this device.'),notice('Sample information only','Local preferences are not encrypted health-record storage. Do not enter real names, policy IDs or personal medical details.',warning:true),space(),
     card(Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[titleRow('Your workspace'),space(),OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(data.toJson())));if(mounted)snack('Sample JSON copied to clipboard.');},icon:const Icon(Icons.copy),label:const Text('Copy demo JSON')),space(8),
@@ -259,17 +264,23 @@ class _HomeState extends State<Home>{
   Future<void> removeAppointment(Appointment a)async{if(await confirm('Remove appointment?','This removes the sample appointment.') && mounted)update(()=>data.appointments.removeWhere((x)=>x.id==a.id),'Appointment removed.');}
   Future<void> removeQuote(Quote q)async{if(await confirm('Remove quote?','This removes the sample quote.') && mounted)update(()=>data.quotes.removeWhere((x)=>x.id==q.id),'Quote removed.');}
 
-  Future<void> editPlan([Plan? old])async{
-    final form=DemoForm(title:old==null?'Add benefit plan':'Edit benefit plan',fields:[
+  Future<void> editPlan([Plan? old,bool renew=false])async{
+    final today=DateTime.now();
+    final dates=data.expenses.where((e)=>e.planId==old?.id && parseDateKey(e.date)!=null).map((e)=>e.date).toList()..sort();
+    final start=renew?(old?.renewal??dateKey(today)):(old?.periodStart.isNotEmpty==true?old!.periodStart:(dates.isEmpty?dateKey(today):dates.first));
+    final renewalStart=parseDateKey(start)??today;
+    final nextYear=dateKey(DateTime(renewalStart.year+1,renewalStart.month,renewalStart.day));
+    final form=DemoForm(title:renew?'Start benefit period':(old==null?'Add benefit plan':'Edit benefit plan'),fields:[
       FieldSpec('member','Member alias',old?.member??''),FieldSpec('provider','Plan label',old?.provider??''),
       FieldSpec('maximum','Annual maximum (CAD)',old?.maximum.toString()??'1500',numeric:true),
-      FieldSpec('used','Starting benefits used (CAD)',old?.startingUsed.toString()??'0',numeric:true),
+      FieldSpec('used','Starting benefits used (CAD)',renew?'0':(old?.startingUsed.toString()??'0'),numeric:true),
       FieldSpec('rate','Estimated default rate (%)',old?.rate.toString()??'80',numeric:true),
-      FieldSpec('renewal','Renewal date',old?.renewal??dateKey(DateTime.now().add(const Duration(days:90))),date:true),
-    ],validate:(v){if(parsed(v['rate']!)>100)return 'Rate must be between 0 and 100.';final existing=data.expenses.where((e)=>e.planId==old?.id).fold<double>(0,(a,e)=>a+e.paid);if(parsed(v['used']!)+existing>parsed(v['maximum']!)+0.001)return 'Starting usage and reimbursements cannot exceed annual maximum.';return null;});
+      FieldSpec('periodStart','Benefit period start',start,date:true),
+      FieldSpec('renewal','Renewal date',renew?nextYear:(old?.renewal??dateKey(today.add(const Duration(days:90)))),date:true),
+    ],validate:(v){if(parsed(v['rate']!)>100)return 'Rate must be between 0 and 100.';if(v['periodStart']!.compareTo(v['renewal']!)>=0)return 'Renewal must be after the benefit period start.';final existing=data.expenses.where((e)=>e.planId==old?.id&&parseDateKey(e.date)!=null&&e.date.compareTo(v['periodStart']!)>=0&&e.date.compareTo(v['renewal']!)<0).fold<double>(0,(a,e)=>a+e.paid);if(parsed(v['used']!)+existing>parsed(v['maximum']!)+0.001)return 'Starting usage and reimbursements cannot exceed annual maximum.';return null;});
     final v=await showForm(form);if(v==null||!mounted)return;
-    final p=Plan(id:old?.id??newId(),member:v['member']!,provider:v['provider']!,maximum:parsed(v['maximum']!),startingUsed:parsed(v['used']!),rate:parsed(v['rate']!),renewal:v['renewal']!);
-    update((){final index=data.plans.indexWhere((x)=>x.id==p.id);if(index>=0){data.plans[index]=p;}else{data.plans.add(p);}if(selectedPlan==p.id){rate.text=p.rate.toStringAsFixed(0);}},'Plan saved.');
+    final p=Plan(id:old?.id??newId(),member:v['member']!,provider:v['provider']!,maximum:parsed(v['maximum']!),startingUsed:parsed(v['used']!),rate:parsed(v['rate']!),renewal:v['renewal']!,periodStart:v['periodStart']!);
+    update((){final index=data.plans.indexWhere((x)=>x.id==p.id);if(index>=0){data.plans[index]=p;}else{data.plans.add(p);if(data.plans.length==1&&selectedPlan=='none')selectedPlan=p.id;}if(selectedPlan==p.id){rate.text=displayRate(p.rate);}},'Plan saved.');
   }
   Future<void> editExpense([Expense? old])async{
     final options={'none':'No coverage',for(final p in data.plans)p.id:p.member};
@@ -277,9 +288,9 @@ class _HomeState extends State<Home>{
       FieldSpec('service','Sample service label',old?.service??''),FieldSpec('plan','Benefit plan',old?.planId??(data.plans.isEmpty?'none':data.plans.first.id),options:options),
       FieldSpec('date','Expense date',old?.date??dateKey(DateTime.now()),date:true),
       FieldSpec('invoice','Invoice (CAD)',old?.invoice.toString()??'0',numeric:true),FieldSpec('paid','Insurer actually paid (CAD)',old?.paid.toString()??'0',numeric:true),
-    ],validate:(v){final paid=parsed(v['paid']!),invoice=parsed(v['invoice']!);if(paid>invoice)return 'Payment cannot exceed the invoice.';final p=data.plan(v['plan']!);if(p==null&&paid!=0)return 'Choose a benefit plan or enter zero reimbursement.';if(p!=null&&paid>p.left(data.expenses)+(old?.planId==p.id?old!.paid:0)+0.001)return 'Payment exceeds recorded remaining benefit.';return null;});
+    ],validate:(v){final paid=parsed(v['paid']!),invoice=parsed(v['invoice']!);if(paid>invoice)return 'Payment cannot exceed the invoice.';final p=data.plan(v['plan']!);if(p==null&&paid!=0)return 'Choose a benefit plan or enter zero reimbursement.';if(p!=null&&p.includesDate(v['date']!)&&paid>p.left(data.expenses.where((e)=>e.id!=old?.id).toList())+0.001)return 'Payment exceeds recorded remaining benefit.';return null;});
     final v=await showForm(form);if(v==null||!mounted)return;final e=Expense(id:old?.id??newId(),planId:v['plan']!,service:v['service']!,date:v['date']!,invoice:parsed(v['invoice']!),paid:parsed(v['paid']!));
-    update((){data.expenses.removeWhere((x)=>x.id==e.id);data.expenses.add(e);},'Expense saved and balance updated.');
+    update((){data.expenses.removeWhere((x)=>x.id==e.id);data.expenses.add(e);},data.plan(e.planId)?.includesDate(e.date)==false?'Historical expense saved; outside the tracked benefit period.':'Expense saved.');
   }
   Future<void> editAppointment([Appointment? old])async{
     final v=await showForm(DemoForm(title:old==null?'Add appointment':'Edit appointment',fields:[
